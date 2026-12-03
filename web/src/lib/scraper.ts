@@ -50,21 +50,8 @@ const CAPABILITY_RULES: Array<{ match: RegExp; capability: DomainCapability }> =
 
 export function detectDomainCapability(urlString: string): DomainCapability {
   try {
-    const parsed = new URL(urlString, "http://localhost:3000");
+    const parsed = new URL(urlString);
     const host = parsed.hostname;
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      parsed.pathname.startsWith("/demo-portals")
-    ) {
-      return {
-        domain: host,
-        mode: "autofill_supported",
-        automationAllowed: true,
-        reason: "ApplyOS interactive portal — full dynamic form intelligence & human approval supported.",
-      };
-    }
-
     for (const rule of CAPABILITY_RULES) {
       if (rule.match.test(host)) {
         return rule.capability;
@@ -111,12 +98,6 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
       capability,
       error: capability.reason,
     };
-  }
-
-  // Handle local demo portals cleanly
-  if (urlString.startsWith("/demo-portals/")) {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    urlString = `${baseUrl}${urlString}`;
   }
 
   try {

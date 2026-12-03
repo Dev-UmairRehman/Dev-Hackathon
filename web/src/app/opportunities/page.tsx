@@ -25,9 +25,7 @@ export default function OpportunitiesPage() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const [missionPrompt, setMissionPrompt] = useState(
-    "Daily mission: Find remote AI Automation jobs ($1,500+/mo) and funded international AI scholarships for Pakistani CS graduates (75%+ eligibility)."
-  );
+  const [missionPrompt, setMissionPrompt] = useState("");
   const [urlInput, setUrlInput] = useState("");
   const [rawTextInput, setRawTextInput] = useState("");
   const [screenshot, setScreenshot] = useState<{ base64: string; mimeType: string; name: string } | null>(
@@ -159,12 +157,7 @@ export default function OpportunitiesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Opportunity Discovery &amp; Intelligence</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Run your Daily Opportunity Mission or paste any job, scholarship, or grant URL / text / screenshot for instant eligibility verification.
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold text-white">Opportunities</h1>
         <button
           type="button"
           disabled={busy === "rescore"}
@@ -178,7 +171,7 @@ export default function OpportunitiesPage() {
               setOpportunities(data.opportunities || []);
               if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
               setStatusMsg(
-                `Re-scored ${data.opportunities?.length || 0} opportunities against your latest profile (${data.modelUsed}).`
+                `Scored ${data.opportunities?.length || 0} opportunities against your profile (${data.modelUsed}).`
               );
             } catch (err) {
               setStatusMsg(err instanceof Error ? err.message : "Re-score failed");
@@ -193,7 +186,7 @@ export default function OpportunitiesPage() {
           ) : (
             <Sparkles className="h-3.5 w-3.5" />
           )}
-          Re-Score for My Real Profile
+          Re-Score All
         </button>
       </div>
 
@@ -273,10 +266,11 @@ export default function OpportunitiesPage() {
         <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Compass className="h-4 w-4 text-sky-400" />
-            Daily Opportunity Mission Agent
+            Discover Live Jobs
           </h2>
           <textarea
-            rows={3}
+            rows={2}
+            placeholder="e.g. Remote Python / AI Automation developer..."
             value={missionPrompt}
             onChange={(e) => setMissionPrompt(e.target.value)}
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
@@ -291,31 +285,18 @@ export default function OpportunitiesPage() {
             ) : (
               <Sparkles className="h-3.5 w-3.5" />
             )}
-            Discover &amp; Rank Opportunities
+            Search &amp; Match
           </button>
         </div>
 
         <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Search className="h-4 w-4 text-emerald-400" />
-              Analyze Any Opportunity (URL / Text / Screenshot)
-            </h2>
-            <button
-              onClick={() => {
-                setUrlInput("https://www.linkedin.com/jobs/view/ai-automation-engineer");
-                setRawTextInput(
-                  "AI Automation Engineer (Remote)\nCompany: CloudScale EMEA\nRequirements:\n- BS in Computer Science\n- Python, TypeScript, Next.js, Gemini/LLM APIs\n- 2+ years automation workflow experience\n- Remote PKT/EMEA overlap\nQuestions: Describe your production AI agent project."
-                );
-              }}
-              className="text-[11px] text-sky-400 hover:underline cursor-pointer"
-            >
-              Load LinkedIn Copilot Sample
-            </button>
-          </div>
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <Search className="h-4 w-4 text-emerald-400" />
+            Analyze URL / Text / Screenshot
+          </h2>
           <input
             type="text"
-            placeholder="Paste URL (e.g. /demo-portals/tech-job or https://...)"
+            placeholder="Paste job or scholarship URL (https://...)"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"

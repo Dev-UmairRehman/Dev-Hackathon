@@ -44,11 +44,8 @@ export default function SmartMemoryPage() {
       <div>
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Brain className="h-6 w-6 text-purple-400" />
-          Smart Application Memory
+          Smart Memory
         </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Every answer you approve or refine is remembered here so ApplyOS automatically reuses your preferred phrasing across future applications.
-        </p>
       </div>
 
       <form

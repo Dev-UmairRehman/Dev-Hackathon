@@ -22,7 +22,6 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  UserPlus,
   X,
 } from "lucide-react";
 import type { Opportunity, UserProfile, VaultDocument } from "@/lib/types";
@@ -111,7 +110,7 @@ export default function VaultPage() {
     }
     if (params.get("fresh") === "1") {
       window.history.replaceState({}, "", "/vault");
-      handleSeedOrClear("clear_all");
+      handleClearAll();
     } else {
       refreshAll();
     }
@@ -207,23 +206,19 @@ export default function VaultPage() {
     }
   }
 
-  async function handleSeedOrClear(action: "seed_demo" | "clear_all") {
-    setBusy(action);
+  async function handleClearAll() {
+    setBusy("clear_all");
     try {
       const res = await fetch("/api/vault/documents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action: "clear_all" }),
       });
       const data = await res.json();
       setProfile(data.profile);
       setDocuments(data.documents || []);
       await refreshAll();
-      setNotice(
-        action === "seed_demo"
-          ? "Loaded sample Pakistani CS graduate Vault (Umair Rehman)."
-          : "Cleared sample Vault. Enter your real details below or upload your own CV!"
-      );
+      setNotice("Cleared Vault.");
     } finally {
       setBusy(null);
     }
@@ -380,27 +375,17 @@ export default function VaultPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Personal Data Vault &amp; Google Drive</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Connect Google Drive or upload CVs, transcripts, and certificates. Gemini builds an evidence-cited identity profile.
-          </p>
+          <h1 className="text-2xl font-bold text-white">Data Vault</h1>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => handleSeedOrClear("seed_demo")}
+            onClick={handleClearAll}
             disabled={busy !== null}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/50 text-xs font-medium text-slate-300 transition cursor-pointer"
           >
-            Load Sample PK Vault
-          </button>
-          <button
-            onClick={() => handleSeedOrClear("clear_all")}
-            disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-300 transition cursor-pointer"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            Enter My Real Details (Start Fresh)
+            <Trash2 className="h-3.5 w-3.5" />
+            Clear All
           </button>
           <button
             onClick={handleReExtract}
@@ -671,7 +656,7 @@ export default function VaultPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Mic className="h-4 w-4 text-purple-400" />
-                Voice Profile Assistant (EN / اردو)
+                Voice Input (EN / اردو)
               </h2>
               <select
                 value={voiceLang}
@@ -682,14 +667,11 @@ export default function VaultPage() {
                 <option value="ur-PK">Urdu (اردو)</option>
               </select>
             </div>
-            <p className="text-xs text-slate-400">
-              Accessibility &amp; Inclusion: Speak or type updates in English, Urdu, or Roman Urdu (e.g. &ldquo;Meri CGPA 3.7 hai aur main remote AI jobs chahta hoon&rdquo;).
-            </p>
             <textarea
               rows={2}
               value={voiceText}
               onChange={(e) => setVoiceText(e.target.value)}
-              placeholder="Click mic or type your spoken update..."
+              placeholder="Speak or type profile details..."
               className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
             />
             <div className="flex gap-2">
@@ -1298,27 +1280,22 @@ export default function VaultPage() {
               {/* Instant Real-Time Results Panel */}
               <div className="rounded-2xl bg-gradient-to-br from-emerald-950/40 via-slate-950 to-sky-950/30 border border-emerald-500/30 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4" />
-                      Live Match Results for {profile.personal.fullName || "Your Real-Time Profile"}
-                    </div>
-                    <p className="text-[11px] text-slate-400">
-                      Scores recalculate directly from your details above. Click Prepare or Test Demo Portal to see your own details autofill!
-                    </p>
+                  <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4" />
+                    Matched Opportunities ({liveOpportunities.length})
                   </div>
                   <Link
                     href="/opportunities"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:underline"
                   >
-                    <span>Explore All</span>
+                    <span>Open Opportunities</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
 
                 {liveOpportunities.length === 0 ? (
                   <p className="text-xs text-slate-400">
-                    Click <strong>Save &amp; Show Live Results</strong> above to discover and score opportunities for your details.
+                    Click <strong>Save &amp; Show Live Results</strong> to find and score live matches.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -1355,13 +1332,15 @@ export default function VaultPage() {
                           >
                             {busy === `prep_${opp.id}` ? "Preparing..." : "Prepare"}
                           </button>
-                          {opp.url?.startsWith("/") && (
-                            <Link
+                          {opp.url && (
+                            <a
                               href={opp.url}
+                              target="_blank"
+                              rel="noreferrer"
                               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium"
                             >
-                              Autofill Demo
-                            </Link>
+                              Open
+                            </a>
                           )}
                         </div>
                       </div>

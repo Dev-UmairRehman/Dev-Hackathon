@@ -54,66 +54,91 @@ const DISCOVERY_SCHEMA = {
   required: ["opportunities"],
 };
 
-interface RemotiveJob {
-  id: number;
-  url: string;
+interface LiveListing {
   title: string;
-  company_name: string;
-  category: string;
-  job_type: string;
-  publication_date: string;
-  candidate_required_location: string;
+  organization: string;
+  location: string;
+  workMode: "remote" | "hybrid" | "onsite";
   salary: string;
-  description: string;
+  url: string;
+  domain: string;
+  summary: string;
 }
 
-async function fetchLiveRemoteJobs(queryHint: string): Promise<
-  Array<{
-    title: string;
-    organization: string;
-    location: string;
-    salary: string;
-    url: string;
-    summary: string;
-  }>
-> {
+async function fetchRemotiveJobs(queryHint: string): Promise<LiveListing[]> {
   try {
-    const searchTerm = /ai|automation|llm|python|next|react|full.?stack/i.test(queryHint)
-      ? "software"
-      : "AI";
+    const searchTerm = queryHint.trim().split(/\s+/).slice(0, 2).join(" ") || "software";
     const res = await fetch(
-      `https://remotive.com/api/remote-jobs?category=software-dev&search=${encodeURIComponent(searchTerm)}&limit=12`,
+      `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(searchTerm)}&limit=12`,
       { signal: AbortSignal.timeout(6000) }
     );
     if (!res.ok) return [];
-    const data = (await res.json()) as { jobs?: RemotiveJob[] };
-    const jobs = data.jobs || [];
-
-    // Prioritize Worldwide / EMEA / APAC / Pakistan-friendly remote jobs
-    const sorted = [...jobs].sort((a, b) => {
-      const aGlobal = /worldwide|anywhere|emea|apac|pakistan|remote/i.test(
-        a.candidate_required_location || ""
-      )
-        ? 1
-        : 0;
-      const bGlobal = /worldwide|anywhere|emea|apac|pakistan|remote/i.test(
-        b.candidate_required_location || ""
-      )
-        ? 1
-        : 0;
-      return bGlobal - aGlobal;
-    });
-
-    return sorted.slice(0, 5).map((j) => {
+    const data = (await res.json()) as {
+      jobs?: Array<{
+        url: string;
+        title: string;
+        company_name: string;
+        candidate_required_location: string;
+        salary: string;
+        description: string;
+      }>;
+    };
+    return (data.jobs || []).slice(0, 6).map((j) => {
       const $ = cheerio.load(j.description || "");
-      const cleanText = $.text().replace(/\s+/g, " ").trim().slice(0, 650);
       return {
         title: j.title,
         organization: j.company_name,
         location: j.candidate_required_location || "Remote",
-        salary: j.salary || "Not disclosed (Remote)",
+        workMode: "remote",
+        salary: j.salary || "Not specified",
         url: j.url,
-        summary: cleanText,
+        domain: "remotive.com",
+        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 600),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function fetchArbeitnowJobs(queryHint: string): Promise<LiveListing[]> {
+  try {
+    const res = await fetch("https://www.arbeitnow.com/api/job-board-api", {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      data?: Array<{
+        url: string;
+        title: string;
+        company_name: string;
+        location: string;
+        remote: boolean;
+        description: string;
+      }>;
+    };
+    const terms = queryHint
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2);
+    const jobs = data.data || [];
+    const filtered = jobs.filter((j) => {
+      if (terms.length === 0) return true;
+      const hay = `${j.title} ${j.description}`.toLowerCase();
+      return terms.some((t) => hay.includes(t));
+    });
+    const pool = filtered.length > 0 ? filtered : jobs;
+    return pool.slice(0, 6).map((j) => {
+      const $ = cheerio.load(j.description || "");
+      return {
+        title: j.title,
+        organization: j.company_name,
+        location: j.location || (j.remote ? "Remote" : "On-site"),
+        workMode: j.remote ? "remote" : "onsite",
+        salary: "Listed on posting",
+        url: j.url,
+        domain: "arbeitnow.com",
+        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 600),
       };
     });
   } catch {
@@ -132,76 +157,63 @@ export async function runOpportunityDiscoveryAgent(
   modelUsed: string;
 }> {
   const now = new Date().toISOString();
-  const liveJobs = await fetchLiveRemoteJobs(
-    missionPrompt || profile.preferences.domains.join(" ")
-  );
+  const queryHint =
+    missionPrompt || profile.preferences.domains.join(" ") || profile.skills.slice(0, 3).join(" ");
+
+  const [remotive, arbeitnow] = await Promise.all([
+    fetchRemotiveJobs(queryHint),
+    fetchArbeitnowJobs(queryHint),
+  ]);
+  const liveListings = [...remotive, ...arbeitnow];
+
+  if (liveListings.length === 0) {
+    return {
+      opportunities: [],
+      liveSourceCount: 0,
+      mode: "fallback",
+      modelUsed: "none",
+    };
+  }
 
   if (!isGeminiConfigured()) {
-    const fallbackList: Opportunity[] = [
-      ...(liveJobs.slice(0, 2).map((j, idx) => ({
-        id: `opp_live_${Date.now()}_${idx}`,
-        title: j.title,
-        organization: j.organization,
-        type: "job" as const,
-        location: j.location,
-        workMode: "remote" as const,
-        compensationOrFunding: j.salary,
-        deadline: "Rolling",
-        url: j.url,
-        domain: "remotive.com",
-        description: j.summary,
-        matchScore: 82,
-        matchSummary: "Live remote posting fetched from Remotive API.",
-        recommendation: "apply_now" as const,
-        requirements: [],
-        requiredDocuments: ["Resume / CV"],
-        detectedQuestions: ["Full Name", "Email", "Why are you a strong fit?"],
-        capabilityMode: "human_assisted" as const,
-        capabilityNote: "Live external listing — use ApplyOS Chrome Extension on target form.",
-        createdAt: now,
-      }))),
-      {
-        id: `opp_disc_${Date.now()}_demo1`,
-        title: "AI Workflow & Agent Developer (Remote)",
-        organization: "Kinetix Cloud",
-        type: "job",
-        location: "Remote (Pakistan / Global)",
-        workMode: "remote",
-        compensationOrFunding: `$${Math.max(1500, profile.preferences.minimumSalaryUsd)} - $2,800 / mo`,
-        deadline: "2026-12-28",
-        url: "/demo-portals/tech-job",
-        domain: "demo-portal.applyos.local",
-        description:
-          "Build Gemini-powered workflow automations, REST APIs, and Next.js control panels for global SaaS teams.",
-        matchScore: 88,
-        matchSummary: "High skill alignment with your Gemini, Next.js, and Python automation stack.",
-        recommendation: "apply_now",
-        requirements: [],
-        requiredDocuments: ["Resume / CV"],
-        detectedQuestions: ["Full Name", "Email", "Describe a production AI agent you shipped."],
-        capabilityMode: "autofill_supported",
-        capabilityNote: "Interactive Demo ATS Portal — full Chrome Extension autofill supported.",
-        createdAt: now,
-      },
-    ];
+    const mapped: Opportunity[] = liveListings.slice(0, requestedCount).map((j, idx) => ({
+      id: `opp_live_${Date.now()}_${idx}`,
+      title: j.title,
+      organization: j.organization,
+      type: "job",
+      location: j.location,
+      workMode: j.workMode,
+      compensationOrFunding: j.salary,
+      deadline: "Rolling",
+      url: j.url,
+      domain: j.domain,
+      description: j.summary,
+      matchScore: 70,
+      matchSummary: "Live listing fetched from public job feed.",
+      recommendation: "verify_gaps",
+      requirements: [],
+      requiredDocuments: ["CV / Resume"],
+      detectedQuestions: ["Full Name", "Email", "Why are you a strong fit?"],
+      capabilityMode: "human_assisted",
+      capabilityNote: "External portal — use ApplyOS Chrome Extension on target page.",
+      createdAt: now,
+    }));
     return {
-      opportunities: fallbackList,
-      liveSourceCount: liveJobs.length,
+      opportunities: mapped,
+      liveSourceCount: liveListings.length,
       mode: "fallback",
-      modelUsed: "offline-curated",
+      modelUsed: "offline-matcher",
     };
   }
 
   const { data, modelUsed } = await generateStructuredJson<{
     opportunities: Array<Omit<Opportunity, "id" | "requirements" | "createdAt">>;
   }>({
-    systemInstruction: `You are the ApplyOS Opportunity Discovery Agent.
-Given the candidate's verified profile, daily mission prompt, and LIVE remote job feeds fetched right now from Remotive, curate ${requestedCount} high-relevance opportunities.
+    systemInstruction: `Select and rank up to ${requestedCount} REAL listings from \`liveListings\` that best match the candidate's profile and mission.
 RULES:
-1. Include at least 2 of the LIVE Remotive jobs below using their EXACT real \`url\`, \`title\`, and \`organization\` (setting \`domain: "remotive.com"\`).
-2. Also include 1-2 opportunities tailored to Pakistan / interactive testing: e.g. Erasmus+/HEC Scholarship ("/demo-portals/erasmus-scholarship") or Pakistan Innovation Fellowship ("/demo-portals/grant-fellowship") or Remote AI Engineer ("/demo-portals/tech-job").
-3. Score \`matchScore\` honestly (0-100) based strictly on the verified profile and location compatibility (e.g. if a live job says USA-only and candidate is in Pakistan, lower the score and note the location restriction!).`,
-    contents: `Candidate Profile:
+1. ONLY use listings provided in \`liveListings\`, preserving their EXACT \`url\`, \`title\`, \`organization\`, and \`domain\`. Do NOT invent any job or URL.
+2. Score \`matchScore\` (0-100) honestly against the candidate's actual skills, experience, education, and location.`,
+    contents: `Profile:
 ${JSON.stringify({
   personal: profile.personal,
   education: profile.education,
@@ -210,13 +222,12 @@ ${JSON.stringify({
   preferences: profile.preferences,
 })}
 
-Daily Mission Instruction:
-"${missionPrompt || `Find ${profile.preferences.dailyTargetCount} opportunities in ${profile.preferences.domains.join(", ")} with minimum $${profile.preferences.minimumSalaryUsd}/mo or full scholarship funding.`}"
+Mission: "${missionPrompt || "Best matches for my current profile"}"
 
-LIVE Jobs Fetched from Remotive Public API Today:
-${JSON.stringify(liveJobs)}`,
+liveListings:
+${JSON.stringify(liveListings)}`,
     responseJsonSchema: DISCOVERY_SCHEMA,
-    temperature: 0.25,
+    temperature: 0.15,
   });
 
   const opportunities: Opportunity[] = (data.opportunities || []).map((opp, idx) => ({
@@ -244,7 +255,7 @@ ${JSON.stringify(liveJobs)}`,
 
   return {
     opportunities,
-    liveSourceCount: liveJobs.length,
+    liveSourceCount: liveListings.length,
     mode: "gemini",
     modelUsed,
   };

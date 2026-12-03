@@ -7,7 +7,6 @@ import {
   logAgentStep,
   saveDocument,
   saveProfile,
-  seedDemoWorkspace,
 } from "@/lib/db";
 import { runProfileExtractionAgent } from "@/lib/agents/profileAgent";
 import type { VaultDocument } from "@/lib/types";
@@ -28,21 +27,11 @@ export async function POST(req: NextRequest) {
 
     if (contentType.includes("application/json")) {
       const body = (await req.json()) as {
-        action?: "seed_demo" | "clear_all" | "add_text";
+        action?: "clear_all" | "add_text";
         name?: string;
         category?: VaultDocument["category"];
         text?: string;
       };
-
-      if (body.action === "seed_demo") {
-        await seedDemoWorkspace();
-        const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
-        return NextResponse.json({
-          ok: true,
-          profile,
-          documents: docs.map((d) => ({ ...d, rawBase64: undefined })),
-        });
-      }
 
       if (body.action === "clear_all") {
         const empty = await clearWorkspace();
@@ -52,7 +41,7 @@ export async function POST(req: NextRequest) {
       if (body.action === "add_text" && body.text) {
         const doc: VaultDocument = {
           id: `doc_${Date.now()}`,
-          name: body.name || `Note_${Date.now()}.txt`,
+          name: body.name || `Document_${Date.now()}.txt`,
           mimeType: "text/plain",
           sizeBytes: Buffer.byteLength(body.text, "utf8"),
           source: "upload",
@@ -66,9 +55,9 @@ export async function POST(req: NextRequest) {
         const extracted = await runProfileExtractionAgent(allDocs, currentProfile);
         await saveProfile(extracted.profile);
         await logAgentStep({
-          agent: "Profile & Evidence Agent",
+          agent: "Profile Agent",
           action: `Indexed ${doc.name}`,
-          detail: `Re-synthesized identity profile (${extracted.modelUsed}).`,
+          detail: `Updated profile (${extracted.modelUsed}).`,
           timestamp: new Date().toISOString(),
         });
         return NextResponse.json({
@@ -101,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     const extractedText = isText
       ? buffer.toString("utf8")
-      : `[Uploaded ${mimeType} document: ${file.name} (${Math.round(buffer.length / 1024)} KB) — parsed directly by Gemini Multimodal]`;
+      : `[Uploaded ${mimeType}: ${file.name}]`;
 
     const doc: VaultDocument = {
       id: `doc_${Date.now()}`,
@@ -122,9 +111,9 @@ export async function POST(req: NextRequest) {
     await saveProfile(extracted.profile);
 
     await logAgentStep({
-      agent: "Profile & Evidence Agent",
-      action: `Uploaded & parsed ${file.name}`,
-      detail: `Extracted ${extracted.profile.citations.length} verified citations via ${extracted.modelUsed}.`,
+      agent: "Profile Agent",
+      action: `Parsed ${file.name}`,
+      detail: `${extracted.profile.citations.length} citations (${extracted.modelUsed}).`,
       timestamp: new Date().toISOString(),
     });
 
