@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ApplyOS Copilot</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <div class="logo">A</div>
+        <div>
+          <div class="title">ApplyOS Copilot</div>
+          <div class="subtitle">Dynamic Form Intelligence · Human-Approved</div>
+        </div>
+      </div>
+      <span id="connBadge" class="badge">Ready</span>
+    </header>
+
+    <section class="card">
+      <label class="label" for="backendUrl">ApplyOS Backend URL</label>
+      <div class="row">
+        <input id="backendUrl" type="text" value="http://localhost:3000" />
+        <button id="saveBackendBtn" class="btn secondary">Save</button>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="inspectBtn" class="btn primary full">
+        Inspect &amp; Map Current Page Form
+      </button>
+    </section>
+
+    <div id="statusBox" class="status hidden"></div>
+    <div id="capabilityBox" class="capability hidden"></div>
+    <div id="captchaBox" class="warning hidden"></div>
+
+    <section id="summaryCard" class="card hidden">
+      <div class="summary-top">
+        <div>
+          <div id="oppTitle" class="opp-title"></div>
+          <div id="oppOrg" class="opp-org"></div>
+        </div>
+        <div id="matchScore" class="score-pill"></div>
+      </div>
+      <p id="matchNote" class="muted"></p>
+      <div class="stats-row">
+        <span id="statDetected">0 fields</span>
+        <span id="statMatched">0 matched</span>
+        <span id="statAttention">0 need input</span>
+      </div>
+    </section>
+
+    <section id="fieldsContainer" class="fields-list"></section>
+
+    <footer id="footerBar" class="footer hidden">
+      <button id="fillBtn" class="btn emerald full">Fill Permitted Fields on Page</button>
+      <button id="logBtn" class="btn secondary full">
+        Approve &amp; Log Submission to Dashboard
+      </button>
+    </footer>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

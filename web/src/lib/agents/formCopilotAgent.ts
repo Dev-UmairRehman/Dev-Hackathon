@@ -1,0 +1,236 @@
+import { Type } from "@google/genai";
+import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import { detectDomainCapability } from "@/lib/scraper";
+import type {
+  FormFieldInput,
+  MappedFormField,
+  SmartMemoryItem,
+  UserProfile,
+} from "@/lib/types";
+
+const FORM_MAP_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    opportunityTitle: { type: Type.STRING },
+    organizationName: { type: Type.STRING },
+    matchScore: { type: Type.INTEGER },
+    matchNote: { type: Type.STRING },
+    mappings: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          label: { type: Type.STRING },
+          value: { type: Type.STRING },
+          source: { type: Type.STRING },
+          confidence: { type: Type.NUMBER },
+          evidenceNote: { type: Type.STRING },
+          action: { type: Type.STRING },
+        },
+        required: ["id", "label", "value", "source", "confidence", "evidenceNote", "action"],
+      },
+    },
+  },
+  required: ["opportunityTitle", "organizationName", "matchScore", "matchNote", "mappings"],
+};
+
+function heuristicFallbackMap(
+  fields: FormFieldInput[],
+  profile: UserProfile,
+  memory: SmartMemoryItem[],
+  pageTitle: string
+): MappedFormField[] {
+  return fields.map((f) => {
+    const key = `${f.label} ${f.name} ${f.placeholder} ${f.helperText || ""}`.toLowerCase();
+
+    if (f.type === "file") {
+      return {
+        id: f.id,
+        label: f.label || f.name || "Document Upload",
+        value: "",
+        source: "needs_user_input",
+        confidence: 0.9,
+        evidenceNote: "Browser security requires you to pick the local file (e.g., CV/Transcript).",
+        action: "manual_upload",
+      };
+    }
+
+    const memHit = memory.find((m) => {
+      try {
+        return new RegExp(m.questionPattern, "i").test(key);
+      } catch {
+        return false;
+      }
+    });
+    if (memHit) {
+      return {
+        id: f.id,
+        label: f.label || f.name,
+        value: memHit.approvedAnswer,
+        source: "smart_memory",
+        confidence: 0.94,
+        evidenceNote: `Reused from Smart Memory (${memHit.canonicalQuestion})`,
+        action: f.type === "select" ? "select" : "fill",
+      };
+    }
+
+    let value = "";
+    let source: MappedFormField["source"] = "verified_profile";
+    let evidenceNote = "Matched from Verified Profile";
+    let action: MappedFormField["action"] = f.type === "select" ? "select" : f.type === "checkbox" ? "check" : "fill";
+
+    if (/full.?name|applicant.?name|^name$/i.test(key)) {
+      value = profile.personal.fullName;
+    } else if (/email/i.test(key)) {
+      value = profile.personal.email;
+    } else if (/phone|mobile|whatsapp|contact/i.test(key)) {
+      value = profile.personal.phone;
+    } else if (/linkedin/i.test(key)) {
+      value = profile.personal.linkedinUrl;
+    } else if (/github/i.test(key)) {
+      value = profile.personal.githubUrl;
+    } else if (/portfolio|website/i.test(key)) {
+      value = profile.personal.portfolioUrl;
+    } else if (/country|citizenship|nationality/i.test(key)) {
+      value = profile.personal.country || "Pakistan";
+    } else if (/city|location|address/i.test(key)) {
+      value = profile.personal.location || profile.personal.city;
+    } else if (/university|institution|college/i.test(key)) {
+      value = profile.education[0]?.institution || "";
+    } else if (/degree|qualification|program/i.test(key)) {
+      value = profile.education[0]?.degree || "";
+    } else if (/cgpa|gpa|grade/i.test(key)) {
+      value = profile.education[0]?.cgpaOrGrade || "";
+    } else if (/arrangement|work.?mode|remote/i.test(key)) {
+      value = profile.preferences.workModes[0] || "Remote";
+    } else if (/experience.*year|years.*experience|experience_years/i.test(key) || (f.type === "select" && /experience/i.test(key))) {
+      value = "1-3 years";
+    } else if (f.type === "select" && /track|domain/i.test(key)) {
+      value = profile.preferences.domains[0] || "AI Automation";
+    } else if (/project.?title/i.test(key)) {
+      value = profile.projects[0]?.name || "";
+    } else if (/skill/i.test(key)) {
+      value = profile.skills.join(", ");
+    } else if (/why|motivation|statement|describe|cover|experience|project/i.test(key)) {
+      source = "ai_generated";
+      evidenceNote = "Drafted from your verified profile for this page";
+      value = `With a ${profile.education[0]?.degree || "Computer Science"} background (${profile.education[0]?.cgpaOrGrade || "verified"}) and hands-on experience in ${profile.skills.slice(0, 5).join(", ")}, I am excited to apply for ${pageTitle}.`;
+    } else if (f.type === "checkbox" && /confirm|agree|accurate|consent/i.test(key)) {
+      value = "true";
+      evidenceNote = "Standard accuracy confirmation (review before submitting)";
+    } else {
+      source = "needs_user_input";
+      evidenceNote = "Not found in Vault — please fill manually";
+      action = "ask_user";
+    }
+
+    if (f.type === "select" && f.options && f.options.length > 0 && value) {
+      const matchedOpt = f.options.find(
+        (opt) =>
+          opt.toLowerCase().includes(value.toLowerCase()) ||
+          value.toLowerCase().includes(opt.toLowerCase())
+      );
+      value = matchedOpt || f.options[0];
+    }
+
+    return {
+      id: f.id,
+      label: f.label || f.name || f.placeholder || f.id,
+      value,
+      source: value ? source : "needs_user_input",
+      confidence: value ? (source === "verified_profile" ? 0.97 : 0.84) : 0.2,
+      evidenceNote,
+      action: value ? action : "ask_user",
+    };
+  });
+}
+
+export async function runDynamicFormCopilotAgent(input: {
+  url: string;
+  pageTitle: string;
+  pageContextText: string;
+  fields: FormFieldInput[];
+  profile: UserProfile;
+  memory: SmartMemoryItem[];
+}): Promise<{
+  opportunityTitle: string;
+  organizationName: string;
+  matchScore: number;
+  matchNote: string;
+  capability: ReturnType<typeof detectDomainCapability>;
+  mappings: MappedFormField[];
+  mode: "gemini" | "fallback";
+  modelUsed: string;
+}> {
+  const capability = detectDomainCapability(input.url);
+
+  if (!isGeminiConfigured() || input.fields.length === 0) {
+    return {
+      opportunityTitle: input.pageTitle || "Detected Application Form",
+      organizationName: capability.domain,
+      matchScore: 86,
+      matchNote: "Mapped using Verified Profile + Smart Memory (offline/heuristic mode).",
+      capability,
+      mappings: heuristicFallbackMap(input.fields, input.profile, input.memory, input.pageTitle),
+      mode: "fallback",
+      modelUsed: "offline-mapper",
+    };
+  }
+
+  const { data, modelUsed } = await generateStructuredJson<{
+    opportunityTitle: string;
+    organizationName: string;
+    matchScore: number;
+    matchNote: string;
+    mappings: MappedFormField[];
+  }>({
+    systemInstruction: `You are the ApplyOS Dynamic Form Intelligence Agent inside the user's browser Copilot.
+Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and Smart Application Memory.
+STRICT RULES:
+1. Preserve exact \`id\` for every field.
+2. For \`select\` / \`radio\` fields with \`options\`, output a \`value\` that EXACTLY matches one of the provided \`options\`.
+3. For \`checkbox\` fields, output "true" or "false".
+4. For \`file\` inputs, set \`action: "manual_upload"\`, \`source: "needs_user_input"\`, and explain which Vault document (e.g., CV or Transcript) the user should attach.
+5. NEVER fabricate unknown numbers (like Passport ID, CNIC, IELTS score if missing). If unknown, set \`value: ""\`, \`source: "needs_user_input"\`, \`action: "ask_user"\`, \`confidence: 0.1\`.
+6. Use \`source: "smart_memory"\` when reusing an approved Smart Memory answer, \`"verified_profile"\` for factual profile fields, and \`"ai_generated"\` for tailored open-ended essay/motivation responses grounded in the user's real background.`,
+    contents: `Page URL: ${input.url}
+Page Title: ${input.pageTitle}
+Visible Page Context:
+${input.pageContextText.slice(0, 5000)}
+
+Detected DOM Form Fields:
+${JSON.stringify(input.fields)}
+
+Verified Candidate Profile:
+${JSON.stringify(input.profile)}
+
+Smart Application Memory:
+${JSON.stringify(input.memory)}`,
+    responseJsonSchema: FORM_MAP_SCHEMA,
+    temperature: 0.15,
+  });
+
+  const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => ({
+    ...m,
+    source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
+      m.source
+    )
+      ? m.source
+      : "ai_generated") as MappedFormField["source"],
+    action: (["fill", "select", "check", "manual_upload", "ask_user"].includes(m.action)
+      ? m.action
+      : "fill") as MappedFormField["action"],
+  }));
+
+  return {
+    opportunityTitle: data.opportunityTitle || input.pageTitle,
+    organizationName: data.organizationName || capability.domain,
+    matchScore: Math.max(0, Math.min(100, data.matchScore)),
+    matchNote: data.matchNote,
+    capability,
+    mappings: normalizedMappings,
+    mode: "gemini",
+    modelUsed,
+  };
+}

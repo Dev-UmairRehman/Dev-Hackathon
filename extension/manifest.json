@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyOS Copilot — Universal AI Application Agent",
+  "version": "1.0.0",
+  "description": "Inspects live job & scholarship forms, maps your verified Google Drive/Vault profile via Gemini, fills permitted fields, and logs human-approved submissions.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://*.run.app/*",
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open ApplyOS Copilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,35 @@
+import { NextRequest, NextResponse } from "next/server";
+import { logAgentStep, saveOAuthToken } from "@/lib/db";
+import { exchangeCodeForTokens } from "@/lib/drive";
+
+export async function GET(req: NextRequest) {
+  const code = req.nextUrl.searchParams.get("code");
+  const error = req.nextUrl.searchParams.get("error");
+
+  if (error) {
+    return NextResponse.redirect(
+      new URL(`/vault?driveError=${encodeURIComponent(error)}`, req.url)
+    );
+  }
+
+  if (!code) {
+    return NextResponse.redirect(new URL("/vault?driveError=missing_code", req.url));
+  }
+
+  try {
+    const tokenData = await exchangeCodeForTokens(code, req.nextUrl.origin);
+    saveOAuthToken("google_drive", tokenData as unknown as Record<string, unknown>);
+    logAgentStep({
+      agent: "Google Drive Connector",
+      action: "Connected Google Drive",
+      detail: `Authorized read-only vault sync${tokenData.userEmail ? ` for ${tokenData.userEmail}` : ""}.`,
+      timestamp: new Date().toISOString(),
+    });
+    return NextResponse.redirect(new URL("/vault?driveConnected=1", req.url));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "OAuth failed";
+    return NextResponse.redirect(
+      new URL(`/vault?driveError=${encodeURIComponent(message)}`, req.url)
+    );
+  }
+}
