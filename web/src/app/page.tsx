@@ -123,6 +123,13 @@ export default function CommandCenterPage() {
           </div>
 
           <Link
+            href="/vault?fresh=1"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition"
+          >
+            Enter My Real Details
+          </Link>
+
+          <Link
             href="/demo-portals"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition"
           >

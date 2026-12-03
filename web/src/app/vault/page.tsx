@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Cloud,
   Copy,
@@ -12,13 +15,17 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Plus,
   RefreshCw,
   Settings2,
   ShieldAlert,
+  Sparkles,
   Trash2,
   Upload,
+  UserPlus,
+  X,
 } from "lucide-react";
-import type { UserProfile, VaultDocument } from "@/lib/types";
+import type { Opportunity, UserProfile, VaultDocument } from "@/lib/types";
 
 interface DriveFile {
   id: string;
@@ -28,8 +35,15 @@ interface DriveFile {
 }
 
 export default function VaultPage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
+  const [liveOpportunities, setLiveOpportunities] = useState<Opportunity[]>([]);
+  const [newSkill, setNewSkill] = useState("");
+  const [newCert, setNewCert] = useState("");
+  const [newEdu, setNewEdu] = useState({ degree: "", institution: "", cgpaOrGrade: "", endYear: "" });
+  const [newExp, setNewExp] = useState({ role: "", organization: "", startDate: "", endDate: "", highlight: "" });
+  const [newProj, setNewProj] = useState({ name: "", techStack: "", summary: "" });
   const [driveStatus, setDriveStatus] = useState<{
     configured: boolean;
     connected: boolean;
@@ -56,16 +70,19 @@ export default function VaultPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   async function refreshAll() {
-    const [profRes, docsRes, driveRes] = await Promise.all([
+    const [profRes, docsRes, driveRes, oppRes] = await Promise.all([
       fetch("/api/vault/profile"),
       fetch("/api/vault/documents"),
       fetch("/api/google-drive/auth?status=1"),
+      fetch("/api/agent/discover"),
     ]);
     const profJson = await profRes.json();
     const docsJson = await docsRes.json();
     const driveJson = await driveRes.json();
+    const oppJson = await oppRes.json();
     setProfile(profJson.profile);
     setDocuments(docsJson.documents || []);
+    setLiveOpportunities(oppJson.opportunities || []);
     setDriveStatus(driveJson);
     setDriveRedirectUri(
       driveJson.redirectUri || `${window.location.origin}/api/google-drive/callback`
@@ -92,7 +109,11 @@ export default function VaultPage() {
     } else if (params.get("driveError")) {
       setNotice(`Google Drive OAuth error: ${params.get("driveError")}`);
     }
-    refreshAll();
+    if (params.get("fresh") === "1") {
+      handleSeedOrClear("clear_all");
+    } else {
+      refreshAll();
+    }
   }, []);
 
   async function handleSaveDriveCredentials(e: React.FormEvent) {
@@ -196,10 +217,11 @@ export default function VaultPage() {
       const data = await res.json();
       setProfile(data.profile);
       setDocuments(data.documents || []);
+      await refreshAll();
       setNotice(
         action === "seed_demo"
           ? "Loaded sample Pakistani CS graduate Vault (Umair Rehman)."
-          : "Cleared Vault so you can upload your own documents."
+          : "Cleared sample Vault. Enter your real details below or upload your own CV!"
       );
     } finally {
       setBusy(null);
@@ -307,9 +329,10 @@ export default function VaultPage() {
     }
   }
 
-  async function handleSavePreferences() {
+  async function handleSavePreferences(rescoreToo = false) {
     if (!profile) return;
-    setBusy("save_pref");
+    setBusy(rescoreToo ? "save_rescore" : "save_pref");
+    setNotice(null);
     try {
       const res = await fetch("/api/vault/profile", {
         method: "PUT",
@@ -317,10 +340,36 @@ export default function VaultPage() {
         body: JSON.stringify(profile),
       });
       const data = await res.json();
-      if (res.ok) {
-        setProfile(data.profile);
-        setNotice("Saved verified profile & preferences.");
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      setProfile(data.profile);
+
+      if (rescoreToo) {
+        const scoreRes = await fetch("/api/agent/rescore", { method: "POST" });
+        const scoreData = await scoreRes.json();
+        if (!scoreRes.ok) throw new Error(scoreData.error || "Re-score failed");
+        setLiveOpportunities(scoreData.opportunities || []);
+        setNotice(
+          `Saved real-time details for ${data.profile.personal.fullName || "you"} and re-scored ${scoreData.opportunities?.length || 0} opportunities (${scoreData.modelUsed})!`
+        );
+      } else {
+        setNotice("Saved real-time profile & preferences.");
       }
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to save profile");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleQuickPrepare(opp: Opportunity) {
+    setBusy(`prep_${opp.id}`);
+    try {
+      const res = await fetch("/api/agent/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opportunityId: opp.id }),
+      });
+      if (res.ok) router.push("/applications");
     } finally {
       setBusy(null);
     }
@@ -347,9 +396,10 @@ export default function VaultPage() {
           <button
             onClick={() => handleSeedOrClear("clear_all")}
             disabled={busy !== null}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/50 text-xs font-medium text-slate-300 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-300 transition cursor-pointer"
           >
-            Clear Vault
+            <UserPlus className="h-3.5 w-3.5" />
+            Enter My Real Details (Start Fresh)
           </button>
           <button
             onClick={handleReExtract}
@@ -710,24 +760,44 @@ export default function VaultPage() {
           {/* Structured Identity Profile */}
           {profile && (
             <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  AI-Readable Verified Identity Profile
-                </h2>
-                <button
-                  onClick={handleSavePreferences}
-                  disabled={busy === "save_pref"}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer"
-                >
-                  Save Edits
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    Real-Time Identity Profile Editor
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Edit any detail directly or upload documents, then click Save &amp; Show Live Results.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => handleSavePreferences(false)}
+                    disabled={busy !== null}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                  >
+                    Save Only
+                  </button>
+                  <button
+                    onClick={() => handleSavePreferences(true)}
+                    disabled={busy !== null}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    {busy === "save_rescore" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    Save &amp; Show Live Results
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="text-slate-400 block mb-1">Full Name</label>
+                  <label className="text-slate-400 block mb-1">Full Name *</label>
                   <input
+                    placeholder="Enter your full name"
                     value={profile.personal.fullName}
                     onChange={(e) =>
                       setProfile({
@@ -739,8 +809,9 @@ export default function VaultPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Email</label>
+                  <label className="text-slate-400 block mb-1">Email *</label>
                   <input
+                    placeholder="you@example.com"
                     value={profile.personal.email}
                     onChange={(e) =>
                       setProfile({
@@ -752,13 +823,46 @@ export default function VaultPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Location / City</label>
+                  <label className="text-slate-400 block mb-1">Phone / WhatsApp</label>
                   <input
+                    placeholder="+92-300-..."
+                    value={profile.personal.phone}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        personal: { ...profile.personal, phone: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">City &amp; Country</label>
+                  <input
+                    placeholder="e.g. Islamabad, Pakistan"
                     value={profile.personal.location}
                     onChange={(e) =>
                       setProfile({
                         ...profile,
                         personal: { ...profile.personal, location: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Country / Citizenship</label>
+                  <input
+                    placeholder="Pakistan"
+                    value={profile.personal.country}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        personal: {
+                          ...profile.personal,
+                          country: e.target.value,
+                          nationality: e.target.value,
+                        },
                       })
                     }
                     className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
@@ -781,49 +885,488 @@ export default function VaultPage() {
                     className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
                   />
                 </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">GitHub URL</label>
+                  <input
+                    placeholder="https://github.com/username"
+                    value={profile.personal.githubUrl}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        personal: { ...profile.personal, githubUrl: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">LinkedIn URL</label>
+                  <input
+                    placeholder="https://linkedin.com/in/username"
+                    value={profile.personal.linkedinUrl}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        personal: { ...profile.personal, linkedinUrl: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                  />
+                </div>
               </div>
 
-              {/* Skills */}
-              <div>
-                <div className="text-xs text-slate-400 mb-2">Verified Skills</div>
+              <div className="text-xs">
+                <label className="text-slate-400 block mb-1">Professional Summary / Bio</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe your degree, years of experience, and target roles/scholarships..."
+                  value={profile.personal.summary}
+                  onChange={(e) =>
+                    setProfile({
+                      ...profile,
+                      personal: { ...profile.personal, summary: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                />
+              </div>
+
+              {/* Skills (Interactive Add / Remove) */}
+              <div className="space-y-2 text-xs">
+                <div className="text-slate-400 font-medium">Your Skills</div>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.skills.map((s) => (
                     <span
                       key={s}
-                      className="px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-300 text-xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-300"
                     >
                       {s}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            skills: profile.skills.filter((item) => item !== s),
+                          })
+                        }
+                        className="hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
                     </span>
                   ))}
                 </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Add skill (e.g. Python, React, IELTS 7.5, Data Science)..."
+                    value={newSkill}
+                    onChange={(e) => setNewSkill(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && newSkill.trim()) {
+                        e.preventDefault();
+                        if (!profile.skills.includes(newSkill.trim())) {
+                          setProfile({ ...profile, skills: [...profile.skills, newSkill.trim()] });
+                        }
+                        setNewSkill("");
+                      }
+                    }}
+                    className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newSkill.trim()) return;
+                      if (!profile.skills.includes(newSkill.trim())) {
+                        setProfile({ ...profile, skills: [...profile.skills, newSkill.trim()] });
+                      }
+                      setNewSkill("");
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </button>
+                </div>
               </div>
 
-              {/* Education & Experience */}
+              {/* Certifications (Interactive Add / Remove) */}
+              <div className="space-y-2 text-xs">
+                <div className="text-slate-400 font-medium">Certifications &amp; Test Scores</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {profile.certifications.map((c) => (
+                    <span
+                      key={c}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/25 text-purple-300"
+                    >
+                      {c}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            certifications: profile.certifications.filter((item) => item !== c),
+                          })
+                        }
+                        className="hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Add certification or score (e.g. AWS SAA, IELTS 7.5)..."
+                    value={newCert}
+                    onChange={(e) => setNewCert(e.target.value)}
+                    className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newCert.trim()) return;
+                      setProfile({
+                        ...profile,
+                        certifications: [...profile.certifications, newCert.trim()],
+                      });
+                      setNewCert("");
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {/* Education & Experience Interactive Editors */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2">
+                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2.5">
                   <div className="font-semibold text-slate-200">Education</div>
                   {profile.education.map((edu, i) => (
-                    <div key={i} className="text-slate-400">
-                      <div className="text-slate-200 font-medium">{edu.degree}</div>
-                      <div>{edu.institution}</div>
-                      <div className="text-emerald-400">CGPA/Grade: {edu.cgpaOrGrade}</div>
+                    <div
+                      key={i}
+                      className="rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-slate-400"
+                    >
+                      <div>
+                        <div className="text-slate-200 font-medium">{edu.degree}</div>
+                        <div>{edu.institution}</div>
+                        <div className="text-emerald-400">
+                          CGPA/Grade: {edu.cgpaOrGrade} {edu.endYear ? `· ${edu.endYear}` : ""}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            education: profile.education.filter((_, idx) => idx !== i),
+                          })
+                        }
+                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
+                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                    <input
+                      placeholder="Degree (e.g. BS Computer Science)"
+                      value={newEdu.degree}
+                      onChange={(e) => setNewEdu({ ...newEdu, degree: e.target.value })}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <input
+                      placeholder="University / Institution"
+                      value={newEdu.institution}
+                      onChange={(e) => setNewEdu({ ...newEdu, institution: e.target.value })}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        placeholder="CGPA (e.g. 3.7 / 4.0)"
+                        value={newEdu.cgpaOrGrade}
+                        onChange={(e) => setNewEdu({ ...newEdu, cgpaOrGrade: e.target.value })}
+                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      />
+                      <input
+                        placeholder="Year"
+                        value={newEdu.endYear}
+                        onChange={(e) => setNewEdu({ ...newEdu, endYear: e.target.value })}
+                        className="w-20 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newEdu.degree.trim() || !newEdu.institution.trim()) return;
+                        setProfile({
+                          ...profile,
+                          education: [
+                            ...profile.education,
+                            {
+                              degree: newEdu.degree.trim(),
+                              field: newEdu.degree.trim(),
+                              institution: newEdu.institution.trim(),
+                              location: profile.personal.location,
+                              startYear: "",
+                              endYear: newEdu.endYear.trim(),
+                              cgpaOrGrade: newEdu.cgpaOrGrade.trim() || "Verified",
+                            },
+                          ],
+                        });
+                        setNewEdu({ degree: "", institution: "", cgpaOrGrade: "", endYear: "" });
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer"
+                    >
+                      + Add Education
+                    </button>
+                  </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2">
-                  <div className="font-semibold text-slate-200">Experience</div>
+                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2.5">
+                  <div className="font-semibold text-slate-200">Work Experience</div>
                   {profile.experience.map((exp, i) => (
-                    <div key={i} className="text-slate-400">
-                      <div className="text-slate-200 font-medium">
-                        {exp.role} · {exp.organization}
-                      </div>
+                    <div
+                      key={i}
+                      className="rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-slate-400"
+                    >
                       <div>
-                        {exp.startDate} – {exp.endDate}
+                        <div className="text-slate-200 font-medium">
+                          {exp.role} · {exp.organization}
+                        </div>
+                        <div>
+                          {exp.startDate} – {exp.endDate}
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProfile({
+                            ...profile,
+                            experience: profile.experience.filter((_, idx) => idx !== i),
+                          })
+                        }
+                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
+                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                    <input
+                      placeholder="Role (e.g. Full-Stack Developer)"
+                      value={newExp.role}
+                      onChange={(e) => setNewExp({ ...newExp, role: e.target.value })}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <input
+                      placeholder="Company / Organization"
+                      value={newExp.organization}
+                      onChange={(e) => setNewExp({ ...newExp, organization: e.target.value })}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        placeholder="Start (2024-01)"
+                        value={newExp.startDate}
+                        onChange={(e) => setNewExp({ ...newExp, startDate: e.target.value })}
+                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                      />
+                      <input
+                        placeholder="End (Present)"
+                        value={newExp.endDate}
+                        onChange={(e) => setNewExp({ ...newExp, endDate: e.target.value })}
+                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                      />
+                    </div>
+                    <input
+                      placeholder="Key achievement / highlight"
+                      value={newExp.highlight}
+                      onChange={(e) => setNewExp({ ...newExp, highlight: e.target.value })}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newExp.role.trim() || !newExp.organization.trim()) return;
+                        setProfile({
+                          ...profile,
+                          experience: [
+                            ...profile.experience,
+                            {
+                              role: newExp.role.trim(),
+                              organization: newExp.organization.trim(),
+                              location: profile.personal.location,
+                              startDate: newExp.startDate.trim() || "2024",
+                              endDate: newExp.endDate.trim() || "Present",
+                              isCurrent: /present/i.test(newExp.endDate || "Present"),
+                              highlights: newExp.highlight.trim() ? [newExp.highlight.trim()] : [],
+                            },
+                          ],
+                        });
+                        setNewExp({ role: "", organization: "", startDate: "", endDate: "", highlight: "" });
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer"
+                    >
+                      + Add Experience
+                    </button>
+                  </div>
                 </div>
+              </div>
+
+              {/* Projects Quick Add */}
+              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2 text-xs">
+                <div className="font-semibold text-slate-200">Projects ({profile.projects.length})</div>
+                {profile.projects.map((p, i) => (
+                  <div
+                    key={i}
+                    className="rounded-lg bg-slate-900/70 border border-slate-800 p-2 flex items-start justify-between gap-2 text-slate-300"
+                  >
+                    <div>
+                      <span className="font-semibold text-white">{p.name}</span>{" "}
+                      <span className="text-sky-300">({p.techStack.join(", ")})</span>
+                      <div className="text-slate-400">{p.summary}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProfile({
+                          ...profile,
+                          projects: profile.projects.filter((_, idx) => idx !== i),
+                        })
+                      }
+                      className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+                  <input
+                    placeholder="Project Name"
+                    value={newProj.name}
+                    onChange={(e) => setNewProj({ ...newProj, name: e.target.value })}
+                    className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                  />
+                  <input
+                    placeholder="Tech Stack (comma separated)"
+                    value={newProj.techStack}
+                    onChange={(e) => setNewProj({ ...newProj, techStack: e.target.value })}
+                    className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      placeholder="Summary / Impact"
+                      value={newProj.summary}
+                      onChange={(e) => setNewProj({ ...newProj, summary: e.target.value })}
+                      className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newProj.name.trim()) return;
+                        setProfile({
+                          ...profile,
+                          projects: [
+                            ...profile.projects,
+                            {
+                              name: newProj.name.trim(),
+                              role: "Builder",
+                              techStack: newProj.techStack
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                              summary: newProj.summary.trim() || "Built production solution",
+                              impact: "",
+                            },
+                          ],
+                        });
+                        setNewProj({ name: "", techStack: "", summary: "" });
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Instant Real-Time Results Panel */}
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-950/40 via-slate-950 to-sky-950/30 border border-emerald-500/30 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4" />
+                      Live Match Results for {profile.personal.fullName || "Your Real-Time Profile"}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Scores recalculate directly from your details above. Click Prepare or Test Demo Portal to see your own details autofill!
+                    </p>
+                  </div>
+                  <Link
+                    href="/opportunities"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:underline"
+                  >
+                    <span>Explore All</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {liveOpportunities.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Click <strong>Save &amp; Show Live Results</strong> above to discover and score opportunities for your details.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {liveOpportunities.slice(0, 4).map((opp) => (
+                      <div
+                        key={opp.id}
+                        className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded font-bold ${
+                                opp.matchScore >= 80
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : opp.matchScore >= 55
+                                    ? "bg-amber-500/20 text-amber-300"
+                                    : "bg-rose-500/20 text-rose-300"
+                              }`}
+                            >
+                              {opp.matchScore}%
+                            </span>
+                            <span className="font-semibold text-white truncate">{opp.title}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">
+                            {opp.matchSummary}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickPrepare(opp)}
+                            disabled={busy === `prep_${opp.id}`}
+                            className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
+                          >
+                            {busy === `prep_${opp.id}` ? "Preparing..." : "Prepare"}
+                          </button>
+                          {opp.url?.startsWith("/") && (
+                            <Link
+                              href={opp.url}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium"
+                            >
+                              Autofill Demo
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Missing Info Warnings */}

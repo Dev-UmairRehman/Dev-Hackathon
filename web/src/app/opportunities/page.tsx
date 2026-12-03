@@ -158,11 +158,43 @@ export default function OpportunitiesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Opportunity Discovery &amp; Intelligence</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Run your Daily Opportunity Mission or paste any job, scholarship, or grant URL / text / screenshot for instant eligibility verification.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Opportunity Discovery &amp; Intelligence</h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Run your Daily Opportunity Mission or paste any job, scholarship, or grant URL / text / screenshot for instant eligibility verification.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy === "rescore"}
+          onClick={async () => {
+            setBusy("rescore");
+            setStatusMsg(null);
+            try {
+              const res = await fetch("/api/agent/rescore", { method: "POST" });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error);
+              setOpportunities(data.opportunities || []);
+              if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
+              setStatusMsg(
+                `Re-scored ${data.opportunities?.length || 0} opportunities against your latest profile (${data.modelUsed}).`
+              );
+            } catch (err) {
+              setStatusMsg(err instanceof Error ? err.message : "Re-score failed");
+            } finally {
+              setBusy(null);
+            }
+          }}
+          className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold cursor-pointer"
+        >
+          {busy === "rescore" ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="h-3.5 w-3.5" />
+          )}
+          Re-Score for My Real Profile
+        </button>
       </div>
 
       {statusMsg && (

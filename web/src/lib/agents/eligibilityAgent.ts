@@ -416,3 +416,140 @@ ${JSON.stringify(profile)}`,
   };
 }
 
+export async function runBatchRescoreAgent(input: {
+  opportunities: Opportunity[];
+  profile: UserProfile;
+}): Promise<{
+  opportunities: Opportunity[];
+  mode: "gemini" | "fallback";
+  modelUsed: string;
+}> {
+  const { opportunities, profile } = input;
+  if (opportunities.length === 0) {
+    return { opportunities: [], mode: "fallback", modelUsed: "none" };
+  }
+
+  if (!isGeminiConfigured()) {
+    const updated = opportunities.map((opp) => {
+      const hay = `${opp.title} ${opp.description}`.toLowerCase();
+      const matched = profile.skills.filter((s) => hay.includes(s.toLowerCase()));
+      const score = Math.min(96, Math.max(25, 40 + matched.length * 12));
+      return {
+        ...opp,
+        matchScore: score,
+        matchSummary: `Live re-scored for ${profile.personal.fullName || "your profile"}: matched ${matched.length} skills (${matched.join(", ") || "general profile"}).`,
+        recommendation: (score >= 80 ? "apply_now" : score >= 55 ? "verify_gaps" : "low_fit") as Opportunity["recommendation"],
+      };
+    });
+    return { opportunities: updated, mode: "fallback", modelUsed: "offline-rescorer" };
+  }
+
+  const schema = {
+    type: Type.OBJECT,
+    properties: {
+      results: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            matchScore: { type: Type.INTEGER },
+            matchSummary: { type: Type.STRING },
+            recommendation: { type: Type.STRING },
+            requirements: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  requirement: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  status: { type: Type.STRING },
+                  evidence: { type: Type.STRING },
+                },
+                required: ["requirement", "category", "status", "evidence"],
+              },
+            },
+          },
+          required: ["id", "matchScore", "matchSummary", "recommendation", "requirements"],
+        },
+      },
+    },
+    required: ["results"],
+  };
+
+  const { data, modelUsed } = await generateStructuredJson<{
+    results: Array<{
+      id: string;
+      matchScore: number;
+      matchSummary: string;
+      recommendation: string;
+      requirements: RequirementCheck[];
+    }>;
+  }>({
+    systemInstruction: `You are the ApplyOS Real-Time Eligibility Re-Scoring Agent.
+Re-evaluate each listed opportunity strictly against the candidate's CURRENT profile (which the user may have just edited in real time).
+RULES:
+1. Keep exact \`id\` for every opportunity.
+2. Score \`matchScore\` (0-100) honestly based ONLY on the current profile's skills, education/CGPA, experience, location, and preferences.
+3. Explicitly mention the candidate's real qualifications or real gaps in \`matchSummary\`.`,
+    contents: `Current Candidate Profile:
+${JSON.stringify({
+  personal: profile.personal,
+  education: profile.education,
+  experience: profile.experience,
+  projects: profile.projects,
+  skills: profile.skills,
+  certifications: profile.certifications,
+  preferences: profile.preferences,
+})}
+
+Opportunities to Re-Score:
+${JSON.stringify(
+  opportunities.slice(0, 8).map((o) => ({
+    id: o.id,
+    title: o.title,
+    organization: o.organization,
+    type: o.type,
+    location: o.location,
+    workMode: o.workMode,
+    compensationOrFunding: o.compensationOrFunding,
+    description: o.description.slice(0, 700),
+  }))
+)}`,
+    responseJsonSchema: schema,
+    temperature: 0.15,
+  });
+
+  const byId = new Map((data.results || []).map((r) => [r.id, r]));
+  const updated = opportunities.map((opp) => {
+    const scored = byId.get(opp.id);
+    if (!scored) return opp;
+    return {
+      ...opp,
+      matchScore: Math.max(0, Math.min(100, scored.matchScore)),
+      matchSummary: scored.matchSummary,
+      recommendation: (["apply_now", "verify_gaps", "low_fit"].includes(scored.recommendation)
+        ? scored.recommendation
+        : scored.matchScore >= 80
+          ? "apply_now"
+          : scored.matchScore >= 55
+            ? "verify_gaps"
+            : "low_fit") as Opportunity["recommendation"],
+      requirements: (scored.requirements || []).map((r) => ({
+        ...r,
+        category: (["education", "skill", "experience", "location", "document", "other"].includes(
+          r.category
+        )
+          ? r.category
+          : "other") as RequirementCheck["category"],
+        status: (["matched", "partial", "unverified", "missing"].includes(r.status)
+          ? r.status
+          : "unverified") as RequirementCheck["status"],
+      })),
+    };
+  });
+
+  return { opportunities: updated, mode: "gemini", modelUsed };
+}
+
+
