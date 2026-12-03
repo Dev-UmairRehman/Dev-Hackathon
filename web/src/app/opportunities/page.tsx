@@ -247,6 +247,17 @@ export default function OpportunitiesPage() {
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById("opportunity-raw-text");
+                if (el) el.focus();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-200 text-xs font-medium cursor-pointer"
+            >
+              Paste Job Description Instead
+            </button>
           </div>
         </div>
       )}
@@ -310,6 +321,7 @@ export default function OpportunitiesPage() {
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
           />
           <textarea
+            id="opportunity-raw-text"
             rows={2}
             placeholder="Paste job/scholarship description (recommended for login-walled sites like LinkedIn)..."
             value={rawTextInput}

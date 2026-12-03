@@ -146,6 +146,29 @@ function heuristicFallbackMap(
   });
 }
 
+function computeVerifiedExperienceYears(profile: UserProfile): number {
+  let totalMonths = 0;
+  const now = new Date();
+  for (const exp of profile.experience || []) {
+    const startMatch = exp.startDate?.match(/(\d{4})(?:-(\d{1,2}))?/);
+    if (!startMatch) continue;
+    const startYear = Number(startMatch[1]);
+    const startMonth = startMatch[2] ? Number(startMatch[2]) : 1;
+    let endYear = now.getFullYear();
+    let endMonth = now.getMonth() + 1;
+    if (!exp.isCurrent && !/present|current/i.test(exp.endDate || "")) {
+      const endMatch = exp.endDate?.match(/(\d{4})(?:-(\d{1,2}))?/);
+      if (endMatch) {
+        endYear = Number(endMatch[1]);
+        endMonth = endMatch[2] ? Number(endMatch[2]) : 12;
+      }
+    }
+    const months = Math.max(1, (endYear - startYear) * 12 + (endMonth - startMonth) + 1);
+    totalMonths += months;
+  }
+  return Math.round((totalMonths / 12) * 10) / 10;
+}
+
 export async function runDynamicFormCopilotAgent(input: {
   url: string;
   pageTitle: string;
@@ -178,6 +201,8 @@ export async function runDynamicFormCopilotAgent(input: {
     };
   }
 
+  const verifiedYears = computeVerifiedExperienceYears(input.profile);
+
   const { data, modelUsed } = await generateStructuredJson<{
     opportunityTitle: string;
     organizationName: string;
@@ -192,10 +217,12 @@ STRICT RULES:
 2. For \`select\` / \`radio\` fields with \`options\`, output a \`value\` that EXACTLY matches one of the provided \`options\`.
 3. For \`checkbox\` fields, output "true" or "false".
 4. For \`file\` inputs, set \`action: "manual_upload"\`, \`source: "needs_user_input"\`, and explain which Vault document (e.g., CV or Transcript) the user should attach.
-5. NEVER fabricate unknown numbers (like Passport ID, CNIC, IELTS score if missing). If unknown, set \`value: ""\`, \`source: "needs_user_input"\`, \`action: "ask_user"\`, \`confidence: 0.1\`.
+5. NEVER fabricate or inflate numbers (like Passport ID, CNIC, IELTS score, or years of experience). For years-of-experience questions, strictly use \`computedVerifiedExperienceYears\` (${verifiedYears} years — e.g. "${Math.max(1, Math.round(verifiedYears))}" if integer required, or "${verifiedYears}"). If unknown, set \`value: ""\`, \`source: "needs_user_input"\`, \`action: "ask_user"\`, \`confidence: 0.1\`.
 6. Use \`source: "smart_memory"\` when reusing an approved Smart Memory answer, \`"verified_profile"\` for factual profile fields, and \`"ai_generated"\` for tailored open-ended essay/motivation responses grounded in the user's real background.`,
     contents: `Page URL: ${input.url}
 Page Title: ${input.pageTitle}
+Current Date: ${new Date().toISOString().slice(0, 10)}
+computedVerifiedExperienceYears: ${verifiedYears}
 Visible Page Context:
 ${input.pageContextText.slice(0, 5000)}
 

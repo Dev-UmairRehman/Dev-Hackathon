@@ -70,8 +70,9 @@ inspectBtn.addEventListener("click", async () => {
 
     if (!lastInspection.fields || lastInspection.fields.length === 0) {
       showStatus(
-        "No active form inputs detected on this page yet (common on LinkedIn job listings before clicking Apply). Click 'Analyze Job / Scholarship Page' above to evaluate fit & prepare answers!"
+        "No active form inputs detected on this page — automatically analyzing job description & preparing tailored Copilot answers..."
       );
+      await runJobPageAnalysis(lastInspection);
       return;
     }
 
@@ -131,20 +132,23 @@ inspectBtn.addEventListener("click", async () => {
   }
 });
 
-analyzePageBtn.addEventListener("click", async () => {
+async function runJobPageAnalysis(existingInspection) {
   analyzePageBtn.disabled = true;
   showStatus("Reading visible page text in your tab & running Eligibility + Preparation Agents...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
 
   try {
-    const tab = await getActiveTab();
-    if (!tab || !tab.id) throw new Error("No active browser tab found.");
-    currentTabId = tab.id;
-
-    const inspectRes = await ensureContentScript(tab.id);
-    if (!inspectRes?.ok) throw new Error("Could not read active tab.");
-    lastInspection = inspectRes.payload;
+    let inspection = existingInspection;
+    if (!inspection) {
+      const tab = await getActiveTab();
+      if (!tab || !tab.id) throw new Error("No active browser tab found.");
+      currentTabId = tab.id;
+      const inspectRes = await ensureContentScript(tab.id);
+      if (!inspectRes?.ok) throw new Error("Could not read active tab.");
+      inspection = inspectRes.payload;
+    }
+    lastInspection = inspection;
 
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const analyzeRes = await fetch(`${baseUrl}/api/agent/analyze`, {
@@ -220,7 +224,9 @@ analyzePageBtn.addEventListener("click", async () => {
   } finally {
     analyzePageBtn.disabled = false;
   }
-});
+}
+
+analyzePageBtn.addEventListener("click", () => runJobPageAnalysis(null));
 
 function renderMappings(mappings) {
   fieldsContainer.innerHTML = "";

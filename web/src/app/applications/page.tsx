@@ -181,6 +181,17 @@ export default function ApplicationsPage() {
                 </div>
               )}
 
+              {/linkedin\.com/i.test(selected.url || "") && (
+                <div className="rounded-xl bg-purple-500/10 border border-purple-500/35 p-3.5 text-xs text-purple-100 space-y-1.5">
+                  <div className="font-semibold text-purple-200">
+                    LinkedIn Safe Copilot Mode Active
+                  </div>
+                  <p className="text-purple-200/80 leading-relaxed">
+                    To protect your LinkedIn account, ApplyOS never clicks Easy Apply or submits automatically. Generate your Tailored CV below, copy your answers (or open the ApplyOS Chrome Extension inside LinkedIn), submit manually, then click <strong>Approve &amp; Mark Submitted</strong> to record it &amp; train Smart Memory.
+                  </p>
+                </div>
+              )}
+
               {/* Attached Documents */}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-slate-400 flex items-center gap-1">

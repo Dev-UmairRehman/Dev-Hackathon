@@ -91,9 +91,12 @@
           return rLabel;
         });
 
-        const fieldset = el.closest("fieldset, div[role='radiogroup'], div");
+        const fieldset = el.closest("fieldset, div[role='radiogroup'], .fb-dash-form-element, div");
+        const nonRadioLabel = Array.from(
+          fieldset?.querySelectorAll("legend, [data-test-form-element-label], .fb-dash-form-element__label, [role='heading'], label") || []
+        ).find((node) => !node.querySelector('input[type="radio"]') && !node.closest('input[type="radio"]'));
         const groupLabel =
-          fieldset?.querySelector("legend, [role='heading'], label")?.innerText?.trim() ||
+          nonRadioLabel?.innerText?.trim() ||
           el.name ||
           "Choice";
 

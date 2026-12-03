@@ -3,6 +3,10 @@ import { runEligibilityAnalysisAgent } from "@/lib/agents/eligibilityAgent";
 import { getProfile, logAgentStep, saveOpportunity } from "@/lib/db";
 import { safeFetchPublicOpportunity } from "@/lib/scraper";
 
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {

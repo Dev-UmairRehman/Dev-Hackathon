@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Part } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
 
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
@@ -16,23 +16,30 @@ export async function generateStructuredJson<T>(options: {
   temperature?: number;
 }): Promise<{ data: T; modelUsed: string }> {
   const ai = getClient();
-  const primaryModel = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
-  const modelsToTry =
-    primaryModel === "gemini-2.5-flash"
-      ? ["gemini-2.5-flash"]
-      : [primaryModel, "gemini-2.5-flash"];
+  const primaryModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const modelsToTry = Array.from(
+    new Set([primaryModel, "gemini-2.5-flash", "gemini-2.5-flash-lite"])
+  );
 
   let lastError: unknown;
   for (const model of modelsToTry) {
     try {
+      const thinkingConfig = model.startsWith("gemini-3")
+        ? { thinkingLevel: ThinkingLevel.LOW }
+        : model.startsWith("gemini-2.5")
+          ? { thinkingBudget: 0 }
+          : undefined;
+
       const response = await ai.models.generateContent({
         model,
         contents: options.contents,
         config: {
+          abortSignal: AbortSignal.timeout(18000),
           systemInstruction: options.systemInstruction,
           temperature: options.temperature ?? 0.2,
           responseMimeType: "application/json",
           responseJsonSchema: options.responseJsonSchema,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       });
       const text = response.text;
@@ -43,8 +50,11 @@ export async function generateStructuredJson<T>(options: {
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
-      // Only fall back on model-availability errors; rethrow auth/quota errors immediately
-      if (!/not found|404|unsupported|does not exist|model/i.test(msg)) {
+      const isTransientOrModel =
+        /not found|404|unsupported|does not exist|model|abort|timeout|503|500|429/i.test(
+          msg
+        );
+      if (!isTransientOrModel) {
         throw err;
       }
     }

@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { runTailorCvAgent } from "@/lib/agents/eligibilityAgent";
 import { getApplication, getProfile, logAgentStep, saveApplication } from "@/lib/db";
 
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as { applicationId?: string };

@@ -110,6 +110,7 @@ export default function VaultPage() {
       setNotice(`Google Drive OAuth error: ${params.get("driveError")}`);
     }
     if (params.get("fresh") === "1") {
+      window.history.replaceState({}, "", "/vault");
       handleSeedOrClear("clear_all");
     } else {
       refreshAll();

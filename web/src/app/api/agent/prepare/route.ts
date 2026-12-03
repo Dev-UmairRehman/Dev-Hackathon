@@ -10,6 +10,10 @@ import {
 } from "@/lib/db";
 import type { Opportunity } from "@/lib/types";
 
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
