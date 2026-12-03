@@ -142,6 +142,7 @@ export interface ApplicationRecord {
   unverifiedCount: number;
   attachedDocuments: string[];
   coverLetter: string;
+  tailoredCv?: string;
   answers: PreparedFieldAnswer[];
   notes: string;
   submittedAt?: string;

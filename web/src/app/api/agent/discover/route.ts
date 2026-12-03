@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     await logAgentStep({
       agent: "Opportunity Discovery Agent",
       action: `Discovered ${result.opportunities.length} opportunities`,
-      detail: `Ranked against verified profile (${result.modelUsed}).`,
+      detail: `Fetched ${result.liveSourceCount} live remote jobs from Remotive and ranked against verified profile (${result.modelUsed}).`,
       timestamp: new Date().toISOString(),
     });
 
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       discovered: result.opportunities,
+      liveSourceCount: result.liveSourceCount,
       opportunities,
       mode: result.mode,
       modelUsed: result.modelUsed,

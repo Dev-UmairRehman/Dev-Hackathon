@@ -178,11 +178,26 @@
       });
     });
 
-    const pageContextText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
+    let rawContextEl = document.body;
+    if (/linkedin\.com$/i.test(window.location.hostname)) {
+      rawContextEl =
+        document.querySelector(".jobs-search__job-details, .job-view-layout, .jobs-description, main") ||
+        document.body;
+    } else if (document.querySelector("main")) {
+      rawContextEl = document.querySelector("main");
+    }
+
+    const pageContextText = (rawContextEl?.innerText || document.body?.innerText || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 7500);
 
     return {
       url: window.location.href,
-      pageTitle: document.title || document.querySelector("h1")?.innerText || "Application Form",
+      pageTitle:
+        document.querySelector("h1")?.innerText?.trim() ||
+        document.title ||
+        "Application Form",
       pageContextText,
       captchaDetected,
       fields,

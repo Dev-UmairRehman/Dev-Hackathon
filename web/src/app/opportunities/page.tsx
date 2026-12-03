@@ -17,6 +17,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { ExtensionInstallModal } from "@/components/ExtensionInstallModal";
+import { SpeakButton } from "@/components/SpeakButton";
 import type { Opportunity } from "@/lib/types";
 
 export default function OpportunitiesPage() {
@@ -70,7 +71,7 @@ export default function OpportunitiesPage() {
       setOpportunities(data.opportunities || []);
       if (data.discovered?.[0]) setSelectedId(data.discovered[0].id);
       setStatusMsg(
-        `Discovery Agent curated ${data.discovered?.length || 0} ranked opportunities (${data.modelUsed}).`
+        `Discovery Agent pulled ${data.liveSourceCount || 0} live jobs from Remotive and ranked ${data.discovered?.length || 0} opportunities (${data.modelUsed}).`
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Discovery failed");
@@ -359,9 +360,15 @@ export default function OpportunitiesPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 text-xs text-slate-300 leading-relaxed">
-                <span className="font-semibold text-white">Agent Verdict: </span>
-                {selected.matchSummary}
+              <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 text-xs text-slate-300 leading-relaxed space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-white">Agent Verdict</span>
+                  <SpeakButton
+                    text={`${selected.title} at ${selected.organization}. Eligibility score ${selected.matchScore} percent. ${selected.matchSummary}`}
+                    label="Listen"
+                  />
+                </div>
+                <p>{selected.matchSummary}</p>
               </div>
 
               {/* Capability Mode */}

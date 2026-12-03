@@ -5,12 +5,17 @@ import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
+  Copy,
+  Download,
   ExternalLink,
   FileCheck,
+  FileText,
+  Loader2,
   ShieldCheck,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { SpeakButton } from "@/components/SpeakButton";
 import type { ApplicationRecord } from "@/lib/types";
 
 export default function ApplicationsPage() {
@@ -18,6 +23,7 @@ export default function ApplicationsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [message, setMessage] = useState<string | null>(null);
+  const [tailoring, setTailoring] = useState(false);
 
   async function loadApps() {
     const res = await fetch("/api/applications");
@@ -197,9 +203,25 @@ export default function ApplicationsPage() {
 
               {/* Cover Letter */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Tailored Cover Letter / Statement (Editable)
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-300">
+                    Tailored Cover Letter / Statement (Editable)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <SpeakButton text={selected.coverLetter} label="Read Aloud" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(selected.coverLetter);
+                        setMessage("Copied tailored cover letter to clipboard.");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </button>
+                  </div>
+                </div>
                 <textarea
                   rows={5}
                   value={selected.coverLetter}
@@ -214,10 +236,117 @@ export default function ApplicationsPage() {
                 />
               </div>
 
+              {/* Tailored CV Studio */}
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-sky-400" />
+                    ATS Tailored Resume / CV Studio
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={tailoring}
+                      onClick={async () => {
+                        setTailoring(true);
+                        setMessage(null);
+                        try {
+                          const res = await fetch("/api/agent/tailor-cv", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ applicationId: selected.id }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.error);
+                          setApplications((prev) =>
+                            prev.map((a) => (a.id === selected.id ? data.application : a))
+                          );
+                          setMessage(`Generated tailored CV via ${data.modelUsed}.`);
+                        } catch (err) {
+                          setMessage(
+                            err instanceof Error ? err.message : "Failed to tailor CV"
+                          );
+                        } finally {
+                          setTailoring(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-sky-300 text-xs font-semibold cursor-pointer"
+                    >
+                      {tailoring ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      {selected.tailoredCv ? "Regenerate Tailored CV" : "Generate Tailored CV"}
+                    </button>
+
+                    {selected.tailoredCv && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(selected.tailoredCv || "");
+                            setMessage("Copied tailored CV to clipboard.");
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copy CV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const blob = new Blob([selected.tailoredCv || ""], {
+                              type: "text/plain;charset=utf-8",
+                            });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = `${selected.organization.replace(/[^a-z0-9]/gi, "_")}_Tailored_CV.txt`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] text-emerald-300 cursor-pointer"
+                        >
+                          <Download className="h-3 w-3" />
+                          Download (.txt)
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {selected.tailoredCv ? (
+                  <pre className="whitespace-pre-wrap font-mono text-[11px] text-slate-200 bg-slate-900/90 border border-slate-800 rounded-lg p-3 max-h-64 overflow-y-auto leading-relaxed">
+                    {selected.tailoredCv}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    Click &ldquo;Generate Tailored CV&rdquo; to emphasize your verified skills and projects specifically for {selected.title}.
+                  </p>
+                )}
+              </div>
+
               {/* Prepared Form Answers */}
               <div className="space-y-3">
-                <div className="text-xs font-semibold text-slate-300">
-                  Mapped Form Answers &amp; Evidence Sources
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold text-slate-300">
+                    Mapped Form Answers &amp; Evidence Sources
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pack = selected.answers
+                        .map((a) => `Q: ${a.question}\nA: ${a.answer}`)
+                        .join("\n\n");
+                      navigator.clipboard.writeText(pack);
+                      setMessage("Copied all prepared Q&A answers to clipboard!");
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Copy All Answers
+                  </button>
                 </div>
                 {selected.answers.map((ans, idx) => (
                   <div

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Accessibility,
   Bot,
   Brain,
   CheckSquare,
@@ -28,6 +29,20 @@ const NAV_ITEMS = [
 export function Sidebar() {
   const pathname = usePathname();
   const [showExtModal, setShowExtModal] = useState(false);
+  const [accessibleMode, setAccessibleMode] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("applyos_a11y") === "1";
+    setAccessibleMode(saved);
+    document.documentElement.classList.toggle("a11y-accessible", saved);
+  }, []);
+
+  function toggleAccessibility() {
+    const next = !accessibleMode;
+    setAccessibleMode(next);
+    localStorage.setItem("applyos_a11y", next ? "1" : "0");
+    document.documentElement.classList.toggle("a11y-accessible", next);
+  }
 
   return (
     <>
@@ -73,7 +88,7 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="hidden lg:block px-3 mt-2">
+        <div className="hidden lg:block px-3 mt-2 space-y-2">
           <button
             type="button"
             onClick={() => setShowExtModal(true)}
@@ -81,6 +96,20 @@ export function Sidebar() {
           >
             <Download className="h-3.5 w-3.5" />
             Add Chrome Extension
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleAccessibility}
+            aria-pressed={accessibleMode}
+            className={`w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+              accessibleMode
+                ? "bg-purple-500/20 border-purple-500/40 text-purple-200"
+                : "bg-slate-900 border-slate-800 text-slate-300 hover:text-white"
+            }`}
+          >
+            <Accessibility className="h-3.5 w-3.5" />
+            {accessibleMode ? "Accessible Mode: ON" : "High-Contrast / Large Text"}
           </button>
         </div>
 

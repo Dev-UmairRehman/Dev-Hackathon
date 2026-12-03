@@ -338,3 +338,81 @@ ${JSON.stringify(input.availableDocNames)}`,
 
   return { application, mode: "gemini", modelUsed };
 }
+
+export async function runTailorCvAgent(input: {
+  application: ApplicationRecord;
+  profile: UserProfile;
+}): Promise<{ tailoredCv: string; mode: "gemini" | "fallback"; modelUsed: string }> {
+  const { application, profile } = input;
+
+  if (!isGeminiConfigured()) {
+    const lines = [
+      profile.personal.fullName || "Candidate",
+      `${profile.personal.location} | ${profile.personal.email} | ${profile.personal.phone}`,
+      [profile.personal.githubUrl, profile.personal.linkedinUrl, profile.personal.portfolioUrl]
+        .filter(Boolean)
+        .join(" | "),
+      "",
+      `TARGET ROLE: ${application.title} — ${application.organization}`,
+      "",
+      "TAILORED SUMMARY",
+      profile.personal.summary,
+      "",
+      "CORE SKILLS",
+      profile.skills.join(" • "),
+      "",
+      "EXPERIENCE",
+      ...profile.experience.map(
+        (e) =>
+          `${e.role} — ${e.organization} (${e.startDate} – ${e.endDate})\n${e.highlights.map((h) => `  • ${h}`).join("\n")}`
+      ),
+      "",
+      "EDUCATION",
+      ...profile.education.map(
+        (edu) => `${edu.degree} — ${edu.institution} | CGPA/Grade: ${edu.cgpaOrGrade}`
+      ),
+      "",
+      "SELECTED PROJECTS",
+      ...profile.projects.map((p) => `${p.name} (${p.techStack.join(", ")}): ${p.summary} ${p.impact}`),
+    ];
+    return {
+      tailoredCv: lines.join("\n"),
+      mode: "fallback",
+      modelUsed: "offline-cv-formatter",
+    };
+  }
+
+  const schema = {
+    type: Type.OBJECT,
+    properties: {
+      tailoredCv: { type: Type.STRING },
+    },
+    required: ["tailoredCv"],
+  };
+
+  const { data, modelUsed } = await generateStructuredJson<{ tailoredCv: string }>({
+    systemInstruction: `You are the ApplyOS Tailored Resume & Dossier Agent.
+Generate a clean, ATS-friendly plain-text resume tailored specifically for the target job/scholarship below.
+STRICT ANTI-HALLUCINATION RULES:
+1. Use ONLY verified facts, companies, dates, degrees, CGPA, projects, and skills present in the candidate's Verified Profile.
+2. Reorder and emphasize the most relevant verified experience, projects, and skills for "${application.title}" at "${application.organization}".
+3. Format cleanly with clear uppercase section headings (SUMMARY, SKILLS, EXPERIENCE, PROJECTS, EDUCATION, CERTIFICATIONS) and bullet points.`,
+    contents: `Target Opportunity:
+Title: ${application.title}
+Organization: ${application.organization}
+Type: ${application.type}
+Cover Letter / Notes: ${application.coverLetter}
+
+Verified Candidate Profile:
+${JSON.stringify(profile)}`,
+    responseJsonSchema: schema,
+    temperature: 0.2,
+  });
+
+  return {
+    tailoredCv: data.tailoredCv,
+    mode: "gemini",
+    modelUsed,
+  };
+}
+

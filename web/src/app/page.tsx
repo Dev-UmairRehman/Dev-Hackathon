@@ -187,6 +187,48 @@ export default function CommandCenterPage() {
         </div>
       </div>
 
+      {/* Live End-to-End Readiness Checklist */}
+      <div className="rounded-2xl bg-gradient-to-r from-slate-900/90 via-slate-900/70 to-sky-950/40 border border-slate-800 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+            End-to-End Journey Progress
+          </div>
+          <div className="text-xs text-slate-400">
+            Active Profile:{" "}
+            <span className="text-white font-semibold">
+              {profile?.personal.fullName || "Unverified"}
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          {[
+            { label: "1. Vault & Citations", done: docs.length > 0 && (profile?.citations.length || 0) > 0, href: "/vault" },
+            { label: "2. Opportunities Scored", done: opportunities.length > 0, href: "/opportunities" },
+            { label: "3. Package Prepared", done: applications.length > 0, href: "/applications" },
+            { label: "4. Approved & Learned", done: submitted.length > 0 && memory.length > 0, href: "/memory" },
+          ].map((step) => (
+            <Link
+              key={step.label}
+              href={step.href}
+              className={`rounded-xl px-3.5 py-2.5 border flex items-center justify-between transition ${
+                step.done
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                  : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-sky-500/40"
+              }`}
+            >
+              <span className="font-medium">{step.label}</span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  step.done ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"
+                }`}
+              >
+                {step.done ? "DONE" : "NEXT"}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {/* Multi-Agent Pipeline */}
       <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-6">
         <div className="flex items-center justify-between mb-4">

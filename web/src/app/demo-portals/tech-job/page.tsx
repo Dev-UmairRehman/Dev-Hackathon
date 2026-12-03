@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Briefcase, CheckCircle2 } from "lucide-react";
+import { DemoCopilotBar } from "@/components/DemoCopilotBar";
 
 export default function TechJobPortalPage() {
   const [form, setForm] = useState({
@@ -34,7 +35,9 @@ export default function TechJobPortalPage() {
         Back to Demo Portals
       </Link>
 
-      <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 space-y-6">
+      <DemoCopilotBar formContainerId="tech-job-portal-root" />
+
+      <div id="tech-job-portal-root" className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 space-y-6">
         <div className="border-b border-slate-800 pb-4">
           <div className="flex items-center gap-2 text-sky-400 text-xs font-semibold uppercase">
             <Briefcase className="h-4 w-4" />
