@@ -1,30 +1,93 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, Download, ExternalLink, Puzzle, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Copy, ExternalLink, FolderOpen, Puzzle, X } from "lucide-react";
+
+export interface ExtensionInfo {
+  hasLocalFolder: boolean;
+  localExtensionPath: string;
+  chromeWebStoreUrl: string;
+}
+
+export function useExtensionInfo() {
+  const [info, setInfo] = useState<ExtensionInfo | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/extension/info")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setInfo(data as ExtensionInfo);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return info;
+}
+
+export async function triggerAddExtension(
+  info: ExtensionInfo | null,
+  openModal: () => void
+) {
+  if (info?.chromeWebStoreUrl) {
+    window.open(info.chromeWebStoreUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (info?.localExtensionPath && typeof navigator !== "undefined" && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(info.localExtensionPath);
+    } catch {
+      // Clipboard write may require focus; Copy Path button remains inside modal.
+    }
+  }
+  openModal();
+}
 
 interface ExtensionInstallModalProps {
   open: boolean;
   onClose: () => void;
   targetUrl?: string;
+  info?: ExtensionInfo | null;
 }
 
 export function ExtensionInstallModal({
   open,
   onClose,
   targetUrl,
+  info,
 }: ExtensionInstallModalProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [fetchedInfo, setFetchedInfo] = useState<ExtensionInfo | null>(null);
+
+  const resolvedInfo = info || fetchedInfo;
+
+  useEffect(() => {
+    if (!open || resolvedInfo) return;
+    fetch("/api/extension/info")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setFetchedInfo(data as ExtensionInfo);
+      })
+      .catch(() => {});
+  }, [open, resolvedInfo]);
 
   if (!open) return null;
 
   const backendUrl =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+  const localPath = resolvedInfo?.localExtensionPath || "extension";
 
-  function copyValue(key: string, value: string) {
-    navigator.clipboard.writeText(value);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1500);
+  async function copyValue(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
   }
 
   return (
@@ -37,10 +100,10 @@ export function ExtensionInstallModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                Add ApplyOS Copilot to Google Chrome
+                Add ApplyOS Copilot to Chrome
               </h3>
               <p className="text-xs text-slate-400">
-                Works inside your own authenticated browser tab — even when sites block scraping.
+                Chrome blocks local web pages from auto-installing extensions. Load the ready folder directly in 1 step:
               </p>
             </div>
           </div>
@@ -53,27 +116,40 @@ export function ExtensionInstallModal({
           </button>
         </div>
 
-        <a
-          href="/api/extension/download"
-          download="applyos-copilot-extension.zip"
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition"
-        >
-          <Download className="h-4 w-4" />
-          Download ApplyOS Extension (.zip)
-        </a>
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2 text-emerald-300 font-semibold">
+            <span className="inline-flex items-center gap-1.5">
+              <FolderOpen className="h-3.5 w-3.5" />
+              Unpacked Extension Folder (Ready to Load)
+            </span>
+            {copiedKey === "ext_path" && (
+              <span className="text-[11px] text-emerald-200">Copied to clipboard!</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 truncate rounded bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-[11px] text-emerald-200">
+              {localPath}
+            </code>
+            <button
+              type="button"
+              onClick={() => copyValue("ext_path", localPath)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[11px] cursor-pointer shrink-0"
+            >
+              {copiedKey === "ext_path" ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              Copy Path
+            </button>
+          </div>
+        </div>
 
         <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3 text-xs text-slate-300">
-          <div className="font-semibold text-white">3-Step Quick Load in Chrome:</div>
-          <ol className="list-decimal list-inside space-y-2 leading-relaxed">
-            <li>
-              Extract the downloaded <code className="text-sky-300">applyos-copilot-extension.zip</code>{" "}
-              (or select your local <code className="text-sky-300">extension/</code> folder).
-            </li>
+          <ol className="list-decimal list-inside space-y-2.5 leading-relaxed">
             <li className="space-y-1.5">
               <span>
-                Open a new Chrome tab and go to{" "}
-                <code className="text-sky-300">chrome://extensions</code>, enable{" "}
-                <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the folder.
+                Open a new Chrome tab, paste <code className="text-sky-300">chrome://extensions</code> into the address bar, and turn ON <strong>Developer mode</strong>.
               </span>
               <div className="flex items-center gap-2 mt-1">
                 <code className="flex-1 rounded bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-sky-300">
@@ -93,10 +169,12 @@ export function ExtensionInstallModal({
                 </button>
               </div>
             </li>
+            <li>
+              Click <strong>Load unpacked</strong> in Chrome and paste the folder path copied above.
+            </li>
             <li className="space-y-1.5">
               <span>
-                Open any job or scholarship page, click the <strong>ApplyOS Copilot</strong> icon,
-                and confirm Backend URL:
+                Open any job or scholarship page, click the <strong>ApplyOS Copilot</strong> icon, and verify Backend URL:
               </span>
               <div className="flex items-center gap-2 mt-1">
                 <code className="flex-1 rounded bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-emerald-300">

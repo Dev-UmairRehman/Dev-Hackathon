@@ -52,11 +52,15 @@ export default function VaultPage() {
     redirectUri?: string;
   }>({ configured: false, connected: false, userEmail: null });
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
+  const [driveFilesLoading, setDriveFilesLoading] = useState(false);
+  const [driveFilesError, setDriveFilesError] = useState<string | null>(null);
   const [selectedDriveIds, setSelectedDriveIds] = useState<string[]>([]);
   const [showDriveSetup, setShowDriveSetup] = useState(false);
   const [driveClientId, setDriveClientId] = useState("");
   const [driveClientSecret, setDriveClientSecret] = useState("");
   const [driveRedirectUri, setDriveRedirectUri] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [manualEditMode, setManualEditMode] = useState(false);
 
   const [category, setCategory] = useState<VaultDocument["category"]>("resume");
   const [pasteTitle, setPasteTitle] = useState("");
@@ -68,43 +72,65 @@ export default function VaultPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function refreshAll() {
-    const [profRes, docsRes, driveRes, oppRes] = await Promise.all([
-      fetch("/api/vault/profile"),
-      fetch("/api/vault/documents"),
-      fetch("/api/google-drive/auth?status=1"),
-      fetch("/api/agent/discover"),
-    ]);
-    const profJson = await profRes.json();
-    const docsJson = await docsRes.json();
-    const driveJson = await driveRes.json();
-    const oppJson = await oppRes.json();
-    setProfile(profJson.profile);
-    setDocuments(docsJson.documents || []);
-    setLiveOpportunities(oppJson.opportunities || []);
-    setDriveStatus(driveJson);
-    setDriveRedirectUri(
-      driveJson.redirectUri || `${window.location.origin}/api/google-drive/callback`
-    );
-    if (!driveJson.configured) {
-      setShowDriveSetup(true);
-    }
-
-    if (driveJson.connected) {
+  async function loadDriveFilesList() {
+    setDriveFilesLoading(true);
+    setDriveFilesError(null);
+    try {
       const filesRes = await fetch("/api/google-drive/files");
-      if (filesRes.ok) {
-        const filesJson = await filesRes.json();
-        setDriveFiles(filesJson.files || []);
+      const filesJson = await filesRes.json();
+      if (!filesRes.ok) {
+        throw new Error(filesJson.error || "Failed to list Google Drive files");
       }
-    } else {
+      setDriveFiles(filesJson.files || []);
+    } catch (err) {
       setDriveFiles([]);
+      setDriveFilesError(
+        err instanceof Error ? err.message : "Failed to load Google Drive files"
+      );
+    } finally {
+      setDriveFilesLoading(false);
+    }
+  }
+
+  async function refreshAll() {
+    try {
+      const [profRes, docsRes, driveRes, oppRes] = await Promise.all([
+        fetch("/api/vault/profile"),
+        fetch("/api/vault/documents"),
+        fetch("/api/google-drive/auth?status=1"),
+        fetch("/api/agent/discover"),
+      ]);
+      const profJson = await profRes.json();
+      const docsJson = await docsRes.json();
+      const driveJson = await driveRes.json();
+      const oppJson = await oppRes.json();
+      setProfile(profJson.profile);
+      setDocuments(docsJson.documents || []);
+      setLiveOpportunities(oppJson.opportunities || []);
+      setDriveStatus(driveJson);
+      setDriveRedirectUri(
+        driveJson.redirectUri || `${window.location.origin}/api/google-drive/callback`
+      );
+      if (!driveJson.configured) {
+        setShowDriveSetup(true);
+      }
+
+      if (driveJson.connected) {
+        await loadDriveFilesList();
+      } else {
+        setDriveFiles([]);
+        setDriveFilesError(null);
+      }
+    } finally {
+      setLoaded(true);
     }
   }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("driveConnected") === "1") {
-      setNotice("Google Drive connected! Select files below to sync into your Vault.");
+      setNotice("Google Drive connected! Select files below to extract your profile.");
+      window.history.replaceState({}, "", "/vault");
     } else if (params.get("driveError")) {
       setNotice(`Google Drive OAuth error: ${params.get("driveError")}`);
     }
@@ -147,6 +173,8 @@ export default function VaultPage() {
     setBusy("drive_disc");
     try {
       await fetch("/api/google-drive/auth", { method: "DELETE" });
+      setManualEditMode(false);
+      setSelectedDriveIds([]);
       setNotice("Disconnected Google Drive session.");
       await refreshAll();
     } finally {
@@ -217,6 +245,8 @@ export default function VaultPage() {
       const data = await res.json();
       setProfile(data.profile);
       setDocuments(data.documents || []);
+      setSelectedDriveIds([]);
+      setManualEditMode(false);
       await refreshAll();
       setNotice("Cleared Vault.");
     } finally {
@@ -371,6 +401,261 @@ export default function VaultPage() {
     }
   }
 
+  const hasExtractedProfile = Boolean(
+    profile &&
+      (profile.personal.fullName.trim() ||
+        profile.personal.email.trim() ||
+        profile.education.length > 0 ||
+        profile.experience.length > 0 ||
+        profile.skills.length > 0 ||
+        profile.projects.length > 0 ||
+        profile.certifications.length > 0)
+  );
+  const hasVaultData = documents.length > 0 || hasExtractedProfile;
+  const showWorkspaceDetails = driveStatus.connected && (hasVaultData || manualEditMode);
+  const allDriveSelected =
+    driveFiles.length > 0 && selectedDriveIds.length === driveFiles.length;
+
+  const driveCard = (
+    <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+          <Cloud className="h-4 w-4 text-sky-400" />
+          Google Drive Vault Sync
+        </h2>
+        <div className="flex items-center gap-1.5">
+          {driveStatus.connected && (
+            <button
+              type="button"
+              onClick={loadDriveFilesList}
+              disabled={driveFilesLoading}
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              title="Refresh Google Drive files"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${driveFilesLoading ? "animate-spin" : ""}`}
+              />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowDriveSetup((v) => !v)}
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            title="Configure Google Drive OAuth Client ID & Secret"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+          </button>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full border ${
+              driveStatus.connected
+                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                : driveStatus.configured
+                  ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
+                  : "bg-slate-800 text-slate-400 border-slate-700"
+            }`}
+          >
+            {driveStatus.connected
+              ? "Connected"
+              : driveStatus.configured
+                ? "Ready to Connect"
+                : "Setup Required"}
+          </span>
+        </div>
+      </div>
+
+      {showDriveSetup && (
+        <form
+          onSubmit={handleSaveDriveCredentials}
+          className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-2.5 text-xs"
+        >
+          <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>Google Cloud OAuth Credentials</span>
+          </div>
+          <input
+            type="text"
+            required
+            placeholder="Google Client ID (xxx.apps.googleusercontent.com)"
+            value={driveClientId}
+            onChange={(e) => setDriveClientId(e.target.value)}
+            className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+          />
+          <input
+            type="password"
+            required
+            placeholder="Google Client Secret"
+            value={driveClientSecret}
+            onChange={(e) => setDriveClientSecret(e.target.value)}
+            className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+          />
+          <div>
+            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+              <span>Authorized Redirect URI (add in Google Cloud)</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(driveRedirectUri);
+                  setNotice("Copied Redirect URI to clipboard!");
+                }}
+                className="inline-flex items-center gap-1 text-sky-400 hover:underline cursor-pointer"
+              >
+                <Copy className="h-3 w-3" />
+                Copy
+              </button>
+            </div>
+            <input
+              type="text"
+              value={driveRedirectUri}
+              onChange={(e) => setDriveRedirectUri(e.target.value)}
+              className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy === "drive_cfg"}
+              className="flex-1 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
+            >
+              {busy === "drive_cfg" ? "Saving..." : "Save Credentials"}
+            </button>
+            {driveStatus.configured && (
+              <button
+                type="button"
+                onClick={() => setShowDriveSetup(false)}
+                className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+
+      {driveStatus.connected ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              Signed in as{" "}
+              <span className="text-slate-200">{driveStatus.userEmail || "Google User"}</span>. Select files to extract:
+            </span>
+            {driveFiles.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedDriveIds(
+                    allDriveSelected ? [] : driveFiles.map((file) => file.id)
+                  )
+                }
+                className="text-sky-400 hover:underline shrink-0 cursor-pointer"
+              >
+                {allDriveSelected ? "Deselect All" : "Select All"}
+              </button>
+            )}
+          </div>
+
+          {driveFilesLoading ? (
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 flex items-center justify-center gap-2 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <span>Loading your Google Drive files...</span>
+            </div>
+          ) : driveFilesError ? (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200 space-y-2">
+              <p>{driveFilesError}</p>
+              <button
+                type="button"
+                onClick={loadDriveFilesList}
+                className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-medium cursor-pointer"
+              >
+                Retry Loading Files
+              </button>
+            </div>
+          ) : driveFiles.length === 0 ? (
+            <p className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-400">
+              No PDF, Word, Google Docs, text, or image files found in your Drive yet.
+            </p>
+          ) : (
+            <div className="max-h-56 overflow-y-auto space-y-1.5">
+              {driveFiles.map((file) => {
+                const checked = selectedDriveIds.includes(file.id);
+                return (
+                  <label
+                    key={file.id}
+                    className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800 text-xs cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedDriveIds((prev) =>
+                          e.target.checked
+                            ? [...prev, file.id]
+                            : prev.filter((id) => id !== file.id)
+                        )
+                      }
+                    />
+                    <span className="truncate text-slate-200">{file.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleSyncDrive}
+              disabled={busy === "drive_sync" || selectedDriveIds.length === 0}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold cursor-pointer"
+            >
+              {busy === "drive_sync" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FolderSync className="h-4 w-4" />
+              )}
+              {busy === "drive_sync" ? "Extracting Data..." : "Sync & Extract Selected"}
+            </button>
+            <button
+              type="button"
+              onClick={handleDisconnectDrive}
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
+            >
+              Disconnect
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Connect your Google Drive first so ApplyOS can access your CVs, transcripts, and documents and extract your profile.
+          </p>
+          {driveStatus.configured ? (
+            <div className="space-y-2">
+              <a
+                href="/api/google-drive/auth"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-200 transition"
+              >
+                Connect Google Drive OAuth
+              </a>
+              <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                <span>Client: {driveStatus.clientIdHint}</span>
+                <button
+                  type="button"
+                  onClick={() => setShowDriveSetup(true)}
+                  className="text-sky-400 hover:underline cursor-pointer"
+                >
+                  Edit Credentials
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-400">
+              Enter your Google OAuth Client ID &amp; Secret above to connect Google Drive.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -378,28 +663,34 @@ export default function VaultPage() {
           <h1 className="text-2xl font-bold text-white">Data Vault</h1>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={handleClearAll}
-            disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/50 text-xs font-medium text-slate-300 transition cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear All
-          </button>
-          <button
-            onClick={handleReExtract}
-            disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition cursor-pointer"
-          >
-            {busy === "extract" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
+        {loaded && driveStatus.connected && (
+          <div className="flex flex-wrap gap-2">
+            {hasVaultData && (
+              <button
+                onClick={handleClearAll}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/50 text-xs font-medium text-slate-300 transition cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear All
+              </button>
             )}
-            Run Profile Agent
-          </button>
-        </div>
+            {documents.length > 0 && (
+              <button
+                onClick={handleReExtract}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition cursor-pointer"
+              >
+                {busy === "extract" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Run Profile Agent
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {notice && (
@@ -408,190 +699,50 @@ export default function VaultPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {!loaded ? (
+        <div className="max-w-xl mx-auto rounded-2xl bg-slate-900/70 border border-slate-800 p-8 flex items-center justify-center gap-2 text-sm text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+          <span>Checking Google Drive connection...</span>
+        </div>
+      ) : !driveStatus.connected ? (
+        <div className="max-w-xl mx-auto">{driveCard}</div>
+      ) : !showWorkspaceDetails ? (
+        <div className="max-w-2xl mx-auto space-y-5">
+          {driveCard}
+
+          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold text-white">Or Add Details Directly</div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Upload a local CV/transcript or open the full profile editor.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer">
+                <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                <span>{busy === "upload" ? "Uploading..." : "Upload File"}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.txt,.md,.png,.jpg,.jpeg"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setManualEditMode(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold cursor-pointer"
+              >
+                Open Profile Editor
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Drive + Upload + Voice */}
         <div className="space-y-6">
-          {/* Google Drive OAuth Card */}
-          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Cloud className="h-4 w-4 text-sky-400" />
-                Google Drive Vault Sync
-              </h2>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowDriveSetup((v) => !v)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-                  title="Configure Google Drive OAuth Client ID & Secret"
-                >
-                  <Settings2 className="h-3.5 w-3.5" />
-                </button>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                    driveStatus.connected
-                      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                      : driveStatus.configured
-                        ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
-                        : "bg-slate-800 text-slate-400 border-slate-700"
-                  }`}
-                >
-                  {driveStatus.connected
-                    ? "Connected"
-                    : driveStatus.configured
-                      ? "Ready to Connect"
-                      : "Setup Required"}
-                </span>
-              </div>
-            </div>
-
-            {showDriveSetup && (
-              <form
-                onSubmit={handleSaveDriveCredentials}
-                className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-2.5 text-xs"
-              >
-                <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>Google Cloud OAuth Credentials</span>
-                </div>
-                <input
-                  type="text"
-                  required
-                  placeholder="Google Client ID (xxx.apps.googleusercontent.com)"
-                  value={driveClientId}
-                  onChange={(e) => setDriveClientId(e.target.value)}
-                  className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
-                />
-                <input
-                  type="password"
-                  required
-                  placeholder="Google Client Secret"
-                  value={driveClientSecret}
-                  onChange={(e) => setDriveClientSecret(e.target.value)}
-                  className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
-                />
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                    <span>Authorized Redirect URI (add in Google Cloud)</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(driveRedirectUri);
-                        setNotice("Copied Redirect URI to clipboard!");
-                      }}
-                      className="inline-flex items-center gap-1 text-sky-400 hover:underline cursor-pointer"
-                    >
-                      <Copy className="h-3 w-3" />
-                      Copy
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={driveRedirectUri}
-                    onChange={(e) => setDriveRedirectUri(e.target.value)}
-                    className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={busy === "drive_cfg"}
-                    className="flex-1 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
-                  >
-                    {busy === "drive_cfg" ? "Saving..." : "Save Credentials"}
-                  </button>
-                  {driveStatus.configured && (
-                    <button
-                      type="button"
-                      onClick={() => setShowDriveSetup(false)}
-                      className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-
-            {driveStatus.connected ? (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Signed in as <span className="text-slate-200">{driveStatus.userEmail || "Google User"}</span>. Select files to index into your Vault:
-                </p>
-                <div className="max-h-44 overflow-y-auto space-y-1.5">
-                  {driveFiles.map((file) => {
-                    const checked = selectedDriveIds.includes(file.id);
-                    return (
-                      <label
-                        key={file.id}
-                        className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800 text-xs cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) =>
-                            setSelectedDriveIds((prev) =>
-                              e.target.checked
-                                ? [...prev, file.id]
-                                : prev.filter((id) => id !== file.id)
-                            )
-                          }
-                        />
-                        <span className="truncate text-slate-200">{file.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleSyncDrive}
-                    disabled={busy === "drive_sync" || selectedDriveIds.length === 0}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold cursor-pointer"
-                  >
-                    <FolderSync className="h-4 w-4" />
-                    Sync Selected
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDisconnectDrive}
-                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
-                  >
-                    Disconnect
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Authorize read-only Google Drive access to pull your CVs, Google Docs, and transcripts automatically.
-                </p>
-                {driveStatus.configured ? (
-                  <div className="space-y-2">
-                    <a
-                      href="/api/google-drive/auth"
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-200 transition"
-                    >
-                      Connect Google Drive OAuth
-                    </a>
-                    <div className="text-[11px] text-slate-500 flex items-center justify-between">
-                      <span>Client: {driveStatus.clientIdHint}</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowDriveSetup(true)}
-                        className="text-sky-400 hover:underline cursor-pointer"
-                      >
-                        Edit Credentials
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-slate-400">
-                    Enter your Google OAuth Client ID &amp; Secret above to enable live Drive OAuth, or upload files directly below.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          {driveCard}
 
           {/* Direct File / Text Upload */}
           <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
@@ -1365,37 +1516,40 @@ export default function VaultPage() {
               )}
 
               {/* Evidence Citations */}
-              <div>
-                <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5 text-emerald-400" />
-                  Evidence-Based Citations (Anti-Hallucination Grounding)
-                </div>
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {profile.citations.map((c, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-200">
-                          {c.field}: <span className="text-sky-300">{c.value}</span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] uppercase">
-                          {c.confidence}
-                        </span>
+              {profile.citations.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 text-emerald-400" />
+                    Evidence-Based Citations (Anti-Hallucination Grounding)
+                  </div>
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {profile.citations.map((c, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-200">
+                            {c.field}: <span className="text-sky-300">{c.value}</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] uppercase">
+                            {c.confidence}
+                          </span>
+                        </div>
+                        <div className="text-slate-400 mt-1">
+                          Source: <span className="text-slate-300">{c.sourceDocName}</span> — &ldquo;
+                          {c.excerpt}&rdquo;
+                        </div>
                       </div>
-                      <div className="text-slate-400 mt-1">
-                        Source: <span className="text-slate-300">{c.sourceDocName}</span> — &ldquo;
-                        {c.excerpt}&rdquo;
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

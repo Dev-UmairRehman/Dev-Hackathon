@@ -7,7 +7,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Compass,
-  Download,
   ExternalLink,
   ImagePlus,
   Loader2,
@@ -16,12 +15,17 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { ExtensionInstallModal } from "@/components/ExtensionInstallModal";
+import {
+  ExtensionInstallModal,
+  triggerAddExtension,
+  useExtensionInfo,
+} from "@/components/ExtensionInstallModal";
 import { SpeakButton } from "@/components/SpeakButton";
 import type { Opportunity } from "@/lib/types";
 
 export default function OpportunitiesPage() {
   const router = useRouter();
+  const extInfo = useExtensionInfo();
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -216,16 +220,10 @@ export default function OpportunitiesPage() {
           <div className="flex flex-wrap gap-2.5 pl-8">
             <button
               type="button"
-              onClick={() => {
-                const a = document.createElement("a");
-                a.href = "/api/extension/download";
-                a.download = "applyos-copilot-extension.zip";
-                a.click();
-                setShowExtModal(true);
-              }}
+              onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true))}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Puzzle className="h-3.5 w-3.5" />
               Add to Chrome Extension
             </button>
 
@@ -259,6 +257,7 @@ export default function OpportunitiesPage() {
         open={showExtModal}
         onClose={() => setShowExtModal(false)}
         targetUrl={blockedPrompt?.url || urlInput.trim() || undefined}
+        info={extInfo}
       />
 
       {/* Top Forms: Daily Mission + URL/Text/Screenshot Analyzer */}

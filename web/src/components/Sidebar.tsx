@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Accessibility,
   Bot,
   Brain,
   CheckSquare,
   Compass,
-  Download,
   FolderLock,
   LayoutDashboard,
+  Puzzle,
 } from "lucide-react";
-import { ExtensionInstallModal } from "./ExtensionInstallModal";
+import {
+  ExtensionInstallModal,
+  triggerAddExtension,
+  useExtensionInfo,
+} from "./ExtensionInstallModal";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -26,20 +29,7 @@ const NAV_ITEMS = [
 export function Sidebar() {
   const pathname = usePathname();
   const [showExtModal, setShowExtModal] = useState(false);
-  const [accessibleMode, setAccessibleMode] = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("applyos_a11y") === "1";
-    setAccessibleMode(saved);
-    document.documentElement.classList.toggle("a11y-accessible", saved);
-  }, []);
-
-  function toggleAccessibility() {
-    const next = !accessibleMode;
-    setAccessibleMode(next);
-    localStorage.setItem("applyos_a11y", next ? "1" : "0");
-    document.documentElement.classList.toggle("a11y-accessible", next);
-  }
+  const extInfo = useExtensionInfo();
 
   return (
     <>
@@ -75,33 +65,23 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="hidden lg:block px-3 mt-2 space-y-2">
+        <div className="hidden lg:block px-3 mt-2">
           <button
             type="button"
-            onClick={() => setShowExtModal(true)}
+            onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true))}
             className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Puzzle className="h-3.5 w-3.5" />
             Chrome Extension
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleAccessibility}
-            aria-pressed={accessibleMode}
-            className={`w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
-              accessibleMode
-                ? "bg-purple-500/20 border-purple-500/40 text-purple-200"
-                : "bg-slate-900 border-slate-800 text-slate-300 hover:text-white"
-            }`}
-          >
-            <Accessibility className="h-3.5 w-3.5" />
-            {accessibleMode ? "Large Text: ON" : "Large Text"}
           </button>
         </div>
       </aside>
 
-      <ExtensionInstallModal open={showExtModal} onClose={() => setShowExtModal(false)} />
+      <ExtensionInstallModal
+        open={showExtModal}
+        onClose={() => setShowExtModal(false)}
+        info={extInfo}
+      />
     </>
   );
 }
