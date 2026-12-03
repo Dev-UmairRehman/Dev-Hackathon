@@ -1,9 +1,17 @@
+import { getOAuthToken } from "./db";
+
 export interface GoogleDriveTokenData {
   access_token: string;
   refresh_token?: string;
   expires_at: number;
   scope?: string;
   userEmail?: string;
+}
+
+export interface GoogleDriveAppConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri?: string;
 }
 
 export interface DriveFileSummary {
@@ -14,18 +22,54 @@ export interface DriveFileSummary {
   modifiedTime?: string;
 }
 
-export function isGoogleDriveConfigured(): boolean {
-  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+export async function getResolvedDriveConfig(origin?: string): Promise<{
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  source: "dashboard" | "env" | "none";
+}> {
+  const saved = await getOAuthToken<GoogleDriveAppConfig>("google_drive_config");
+  const fallbackRedirect =
+    process.env.GOOGLE_REDIRECT_URI ||
+    `${origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/google-drive/callback`;
+
+  if (saved?.clientId && saved?.clientSecret) {
+    return {
+      clientId: saved.clientId.trim(),
+      clientSecret: saved.clientSecret.trim(),
+      redirectUri: saved.redirectUri?.trim() || fallbackRedirect,
+      source: "dashboard",
+    };
+  }
+
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    return {
+      clientId: process.env.GOOGLE_CLIENT_ID.trim(),
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET.trim(),
+      redirectUri: fallbackRedirect,
+      source: "env",
+    };
+  }
+
+  return {
+    clientId: "",
+    clientSecret: "",
+    redirectUri: fallbackRedirect,
+    source: "none",
+  };
 }
 
-export function getGoogleOAuthUrl(origin: string): string {
-  const clientId = process.env.GOOGLE_CLIENT_ID || "";
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI || `${origin}/api/google-drive/callback`;
+export async function isGoogleDriveConfigured(): Promise<boolean> {
+  const cfg = await getResolvedDriveConfig();
+  return Boolean(cfg.clientId && cfg.clientSecret);
+}
+
+export async function getGoogleOAuthUrl(origin: string): Promise<string> {
+  const cfg = await getResolvedDriveConfig(origin);
 
   const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
     response_type: "code",
     access_type: "offline",
     prompt: "consent",
@@ -42,14 +86,13 @@ export async function exchangeCodeForTokens(
   code: string,
   origin: string
 ): Promise<GoogleDriveTokenData> {
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI || `${origin}/api/google-drive/callback`;
+  const cfg = await getResolvedDriveConfig(origin);
 
   const body = new URLSearchParams({
     code,
-    client_id: process.env.GOOGLE_CLIENT_ID || "",
-    client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
-    redirect_uri: redirectUri,
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    redirect_uri: cfg.redirectUri,
     grant_type: "authorization_code",
   });
 
@@ -103,9 +146,10 @@ export async function refreshGoogleAccessToken(
     throw new Error("Google Drive session expired. Please reconnect Google Drive.");
   }
 
+  const cfg = await getResolvedDriveConfig();
   const body = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID || "",
-    client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
     refresh_token: tokenData.refresh_token,
     grant_type: "refresh_token",
   });
@@ -151,7 +195,6 @@ export async function downloadDriveFile(
   accessToken: string,
   file: DriveFileSummary
 ): Promise<{ text: string; base64?: string; mimeType: string; sizeBytes: number }> {
-  // Google Docs must be exported as plain text or PDF
   if (file.mimeType === "application/vnd.google-apps.document") {
     const res = await fetch(
       `https://www.googleapis.com/drive/v3/files/${file.id}/export?mimeType=text/plain`,

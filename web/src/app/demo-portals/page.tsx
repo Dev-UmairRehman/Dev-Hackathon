@@ -1,7 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Briefcase, GraduationCap, Puzzle, ShieldAlert } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  Download,
+  GraduationCap,
+  Puzzle,
+  ShieldAlert,
+} from "lucide-react";
+import { ExtensionInstallModal } from "@/components/ExtensionInstallModal";
 
 const PORTALS = [
   {
@@ -34,26 +43,45 @@ const PORTALS = [
 ];
 
 export default function DemoPortalsHubPage() {
+  const [showExtModal, setShowExtModal] = useState(false);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <Puzzle className="h-6 w-6 text-sky-400" />
-          Live Demo Portals (Test Chrome Extension End-to-End)
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Open any of these 3 structurally different application portals, then click the{" "}
-          <span className="text-sky-300 font-medium">ApplyOS Chrome Extension</span> to watch Gemini inspect the live DOM, fill verified answers, flag gaps, and log your approved submission back to the dashboard.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+            <Puzzle className="h-6 w-6 text-sky-400" />
+            Live Demo Portals (Test Chrome Extension End-to-End)
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Open any of these 3 structurally different application portals, then click the{" "}
+            <span className="text-sky-300 font-medium">ApplyOS Chrome Extension</span> to watch Gemini inspect the live DOM, fill verified answers, flag gaps, and log your approved submission back to the dashboard.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const a = document.createElement("a");
+            a.href = "/api/extension/download";
+            a.download = "applyos-copilot-extension.zip";
+            a.click();
+            setShowExtModal(true);
+          }}
+          className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
+        >
+          <Download className="h-4 w-4" />
+          Add Chrome Extension
+        </button>
       </div>
 
       <div className="rounded-2xl bg-sky-500/10 border border-sky-500/30 p-4 text-xs text-sky-200 space-y-1">
         <div className="font-semibold">How to load the ApplyOS Chrome Extension in 15 seconds:</div>
         <ol className="list-decimal list-inside space-y-0.5 text-sky-100/90">
-          <li>Open Chrome and go to <code>chrome://extensions</code></li>
-          <li>Enable <strong>Developer mode</strong> (top right)</li>
-          <li>Click <strong>Load unpacked</strong> and select the <code>extension/</code> folder in your Hackathon project</li>
-          <li>Open any portal below and click the ApplyOS Extension icon!</li>
+          <li>Click <strong>Add Chrome Extension</strong> above (or use your local <code>extension/</code> folder)</li>
+          <li>Open Chrome and go to <code>chrome://extensions</code> and enable <strong>Developer mode</strong></li>
+          <li>Click <strong>Load unpacked</strong> and select the extension folder</li>
+          <li>Open any portal below (or a real job site like LinkedIn/Greenhouse) and click the ApplyOS Extension icon!</li>
         </ol>
       </div>
 
@@ -87,6 +115,8 @@ export default function DemoPortalsHubPage() {
           );
         })}
       </div>
+
+      <ExtensionInstallModal open={showExtModal} onClose={() => setShowExtModal(false)} />
     </div>
   );
 }

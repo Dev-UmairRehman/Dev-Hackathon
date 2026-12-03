@@ -9,7 +9,7 @@ export async function GET() {
     service: "ApplyOS Backend",
     databaseBackend: getDatabaseBackend(),
     geminiConfigured: isGeminiConfigured(),
-    googleDriveConfigured: isGoogleDriveConfigured(),
+    googleDriveConfigured: await isGoogleDriveConfigured(),
     timestamp: new Date().toISOString(),
   });
 }

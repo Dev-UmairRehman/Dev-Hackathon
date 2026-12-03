@@ -7,13 +7,16 @@ import {
   AlertCircle,
   CheckCircle2,
   Compass,
+  Download,
   ExternalLink,
   ImagePlus,
   Loader2,
+  Puzzle,
   Search,
   Sparkles,
   Wand2,
 } from "lucide-react";
+import { ExtensionInstallModal } from "@/components/ExtensionInstallModal";
 import type { Opportunity } from "@/lib/types";
 
 export default function OpportunitiesPage() {
@@ -32,6 +35,12 @@ export default function OpportunitiesPage() {
 
   const [busy, setBusy] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [blockedPrompt, setBlockedPrompt] = useState<{
+    url: string;
+    reason: string;
+    domain?: string;
+  } | null>(null);
+  const [showExtModal, setShowExtModal] = useState(false);
 
   async function loadOpportunities() {
     const res = await fetch("/api/agent/discover");
@@ -74,6 +83,7 @@ export default function OpportunitiesPage() {
     if (!urlInput.trim() && !rawTextInput.trim() && !screenshot) return;
     setBusy("analyze");
     setStatusMsg(null);
+    setBlockedPrompt(null);
     try {
       const res = await fetch("/api/agent/analyze", {
         method: "POST",
@@ -87,7 +97,17 @@ export default function OpportunitiesPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatusMsg(data.error || "Could not fetch URL automatically.");
+        if (res.status === 422 || data.blocked) {
+          setBlockedPrompt({
+            url: urlInput.trim(),
+            domain: data.capability?.domain,
+            reason:
+              data.error ||
+              "This website cannot be scraped automatically. Please add the ApplyOS Chrome Extension to read and apply directly from your browser tab.",
+          });
+        } else {
+          setStatusMsg(data.error || "Could not fetch URL automatically.");
+        }
         return;
       }
       setOpportunities((prev) => [data.opportunity, ...prev]);
@@ -149,6 +169,60 @@ export default function OpportunitiesPage() {
           {statusMsg}
         </div>
       )}
+
+      {blockedPrompt && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <Puzzle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-amber-200">
+                Automated scraping is restricted on {blockedPrompt.domain || "this site"} — Use the Chrome Extension
+              </h3>
+              <p className="text-xs text-amber-100/80 leading-relaxed">
+                {blockedPrompt.reason}
+              </p>
+              <p className="text-xs text-slate-300">
+                Please add the <strong>ApplyOS Chrome Extension</strong> to analyze this job and prepare/fill answers directly inside your open browser tab (or paste the job description / upload a screenshot below).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5 pl-8">
+            <button
+              type="button"
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = "/api/extension/download";
+                a.download = "applyos-copilot-extension.zip";
+                a.click();
+                setShowExtModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Add to Chrome Extension
+            </button>
+
+            {blockedPrompt.url && (
+              <a
+                href={blockedPrompt.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium"
+              >
+                <span>Open Job in Browser Tab</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ExtensionInstallModal
+        open={showExtModal}
+        onClose={() => setShowExtModal(false)}
+        targetUrl={blockedPrompt?.url || urlInput.trim() || undefined}
+      />
 
       {/* Top Forms: Daily Mission + URL/Text/Screenshot Analyzer */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -18,15 +18,23 @@
     if (parentLabel) {
       return parentLabel.innerText.trim();
     }
-    const aria = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby");
-    if (aria) {
-      const labelled = document.getElementById(aria);
-      return labelled ? labelled.innerText.trim() : aria.trim();
+    const ariaLabel = el.getAttribute("aria-label");
+    if (ariaLabel && ariaLabel.trim()) {
+      return ariaLabel.trim();
     }
-    const container = el.closest("div, fieldset, section, td");
-    if (container) {
-      const prev = container.querySelector("label, legend, h3, h4, p");
-      if (prev && prev.innerText.trim().length < 140) {
+    const labelledBy = el.getAttribute("aria-labelledby");
+    if (labelledBy) {
+      const joined = labelledBy
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.innerText?.trim())
+        .filter(Boolean)
+        .join(" ");
+      if (joined) return joined;
+    }
+    let node = el.parentElement;
+    for (let depth = 0; depth < 3 && node; depth++, node = node.parentElement) {
+      const prev = node.querySelector("label, legend, [role='heading'], h3, h4");
+      if (prev && prev.innerText.trim().length < 180) {
         return prev.innerText.trim();
       }
     }
@@ -36,6 +44,8 @@
   function extractFormSchema() {
     const controls = Array.from(document.querySelectorAll("input, textarea, select"));
     const fields = [];
+    const seenRadioNames = new Set();
+
     let captchaDetected = Boolean(
       document.querySelector(
         'iframe[src*="recaptcha"], iframe[src*="turnstile"], iframe[src*="hcaptcha"], [data-applyos-captcha="true"]'
@@ -45,7 +55,12 @@
     controls.forEach((el, index) => {
       if (!isVisible(el)) return;
       const tag = el.tagName.toLowerCase();
-      const inputType = tag === "select" ? "select" : tag === "textarea" ? "textarea" : (el.type || "text").toLowerCase();
+      const inputType =
+        tag === "select"
+          ? "select"
+          : tag === "textarea"
+            ? "textarea"
+            : (el.type || "text").toLowerCase();
 
       if (["hidden", "submit", "button", "reset", "image"].includes(inputType)) {
         return;
@@ -57,6 +72,43 @@
 
       if (isCaptchaField) {
         captchaDetected = true;
+        return;
+      }
+
+      // Group radio inputs by name
+      if (inputType === "radio") {
+        const groupKey = el.name || `radio_${index}`;
+        if (seenRadioNames.has(groupKey)) return;
+        seenRadioNames.add(groupKey);
+
+        const groupEls = el.name
+          ? Array.from(document.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`))
+          : [el];
+        const options = groupEls.map((r, rIdx) => {
+          const rLabel = findLabelText(r) || r.value || `Option ${rIdx + 1}`;
+          r.setAttribute("data-applyos-radio-group", groupKey);
+          r.setAttribute("data-applyos-radio-label", rLabel);
+          return rLabel;
+        });
+
+        const fieldset = el.closest("fieldset, div[role='radiogroup'], div");
+        const groupLabel =
+          fieldset?.querySelector("legend, [role='heading'], label")?.innerText?.trim() ||
+          el.name ||
+          "Choice";
+
+        fields.push({
+          id: `radio_${groupKey}`,
+          name: groupKey,
+          label: groupLabel,
+          placeholder: "",
+          type: "radio",
+          required: groupEls.some((r) => r.required),
+          options,
+          helperText: "",
+          currentValue: groupEls.find((r) => r.checked)?.value || "",
+          selectorHint: `input[name="${groupKey}"]`,
+        });
         return;
       }
 
@@ -84,7 +136,49 @@
       });
     });
 
-    const pageContextText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 4500);
+    // Support ARIA radiogroups & contenteditable textboxes (e.g., Google Forms / modern SPAs)
+    document.querySelectorAll('[role="radiogroup"]').forEach((rg, idx) => {
+      if (!isVisible(rg) || rg.querySelector('input[type="radio"]')) return;
+      const ariaId = `applyos_aria_rg_${idx}`;
+      rg.setAttribute("data-applyos-id", ariaId);
+      const radioItems = Array.from(rg.querySelectorAll('[role="radio"]'));
+      const options = radioItems
+        .map((r) => (r.getAttribute("data-value") || r.getAttribute("aria-label") || r.innerText || "").trim())
+        .filter(Boolean);
+      if (options.length === 0) return;
+
+      fields.push({
+        id: ariaId,
+        name: ariaId,
+        label: findLabelText(rg),
+        placeholder: "",
+        type: "aria_radiogroup",
+        required: rg.getAttribute("aria-required") === "true",
+        options,
+        helperText: "",
+        currentValue: "",
+        selectorHint: "[role='radiogroup']",
+      });
+    });
+
+    document.querySelectorAll('[role="textbox"][contenteditable="true"]').forEach((tb, idx) => {
+      if (!isVisible(tb)) return;
+      const ariaId = `applyos_aria_tb_${idx}`;
+      tb.setAttribute("data-applyos-id", ariaId);
+      fields.push({
+        id: ariaId,
+        name: ariaId,
+        label: findLabelText(tb),
+        placeholder: "",
+        type: "textarea",
+        required: tb.getAttribute("aria-required") === "true",
+        helperText: "",
+        currentValue: tb.innerText.trim(),
+        selectorHint: "[role='textbox']",
+      });
+    });
+
+    const pageContextText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
 
     return {
       url: window.location.href,
@@ -97,6 +191,14 @@
 
   function setNativeValue(el, value) {
     const tag = el.tagName.toLowerCase();
+    if (el.getAttribute("contenteditable") === "true") {
+      el.focus();
+      el.innerText = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("blur", { bubbles: true }));
+      return;
+    }
+
     const proto =
       tag === "textarea"
         ? window.HTMLTextAreaElement.prototype
@@ -122,13 +224,55 @@
     const skipped = [];
 
     for (const item of mappings) {
+      if (item.action === "manual_upload" || item.action === "ask_user" || !item.value) {
+        const el = document.querySelector(`[data-applyos-id="${CSS.escape(item.id)}"]`);
+        if (el) {
+          el.style.outline = "2px solid #f59e0b";
+          el.style.outlineOffset = "2px";
+        }
+        skipped.push(item.label);
+        continue;
+      }
+
+      // Standard Radio Group
+      if (item.id.startsWith("radio_")) {
+        const groupName = item.id.slice("radio_".length);
+        const radios = Array.from(
+          document.querySelectorAll(`[data-applyos-radio-group="${CSS.escape(groupName)}"]`)
+        );
+        const match = radios.find((r) => {
+          const lbl = (r.getAttribute("data-applyos-radio-label") || r.value || "").toLowerCase();
+          return lbl === item.value.toLowerCase() || lbl.includes(item.value.toLowerCase());
+        });
+        if (match) {
+          match.click();
+          filledCount++;
+          if (match.checked) verifiedCount++;
+          match.style.outline = "2px solid #10b981";
+        } else {
+          skipped.push(item.label);
+        }
+        continue;
+      }
+
       const el = document.querySelector(`[data-applyos-id="${CSS.escape(item.id)}"]`);
       if (!el) continue;
 
-      if (item.action === "manual_upload" || item.action === "ask_user" || !item.value) {
-        el.style.outline = "2px solid #f59e0b";
-        el.style.outlineOffset = "2px";
-        skipped.push(item.label);
+      // ARIA Radiogroup (e.g. Google Forms)
+      if (el.getAttribute("role") === "radiogroup") {
+        const options = Array.from(el.querySelectorAll('[role="radio"]'));
+        const match = options.find((r) => {
+          const text = (r.getAttribute("data-value") || r.getAttribute("aria-label") || r.innerText || "").trim().toLowerCase();
+          return text === item.value.toLowerCase() || text.includes(item.value.toLowerCase());
+        });
+        if (match) {
+          match.click();
+          filledCount++;
+          verifiedCount++;
+          el.style.outline = "2px solid #10b981";
+        } else {
+          skipped.push(item.label);
+        }
         continue;
       }
 
@@ -136,7 +280,8 @@
       const inputType = (el.type || "").toLowerCase();
 
       if (inputType === "checkbox") {
-        const shouldCheck = item.value === "true" || item.value === "1" || item.value.toLowerCase() === "yes";
+        const shouldCheck =
+          item.value === "true" || item.value === "1" || item.value.toLowerCase() === "yes";
         if (el.checked !== shouldCheck) {
           el.click();
         }
@@ -167,7 +312,9 @@
 
       setNativeValue(el, item.value);
       filledCount++;
-      if (el.value === item.value) {
+      const actual =
+        el.getAttribute("contenteditable") === "true" ? el.innerText.trim() : el.value;
+      if (actual === item.value) {
         verifiedCount++;
         el.style.outline = "2px solid #10b981";
       } else {
@@ -175,7 +322,6 @@
       }
     }
 
-    // Highlight any CAPTCHA gate so human sees it clearly
     const captchaEl = document.querySelector('[data-applyos-captcha="true"]');
     if (captchaEl) {
       captchaEl.style.outline = "2px solid #f59e0b";

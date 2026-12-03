@@ -5,6 +5,7 @@ let lastResponse = null;
 const backendInput = document.getElementById("backendUrl");
 const saveBackendBtn = document.getElementById("saveBackendBtn");
 const inspectBtn = document.getElementById("inspectBtn");
+const analyzePageBtn = document.getElementById("analyzePageBtn");
 const fillBtn = document.getElementById("fillBtn");
 const logBtn = document.getElementById("logBtn");
 const statusBox = document.getElementById("statusBox");
@@ -67,6 +68,13 @@ inspectBtn.addEventListener("click", async () => {
     if (!inspectRes?.ok) throw new Error("Could not inspect page fields.");
     lastInspection = inspectRes.payload;
 
+    if (!lastInspection.fields || lastInspection.fields.length === 0) {
+      showStatus(
+        "No active form inputs detected on this page yet (common on LinkedIn job listings before clicking Apply). Click 'Analyze Job / Scholarship Page' above to evaluate fit & prepare answers!"
+      );
+      return;
+    }
+
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const apiRes = await fetch(`${baseUrl}/api/agent/map-form`, {
       method: "POST",
@@ -80,18 +88,15 @@ inspectBtn.addEventListener("click", async () => {
 
     connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Offline Mode";
 
-    // Capability Banner
     capabilityBox.textContent = `${data.capability.mode.toUpperCase()}: ${data.capability.reason}`;
     capabilityBox.classList.remove("hidden");
 
-    // CAPTCHA Warning
     if (lastInspection.captchaDetected) {
       captchaBox.textContent =
         "Human Verification / CAPTCHA detected on this page. ApplyOS will fill permitted fields and pause so you complete verification manually.";
       captchaBox.classList.remove("hidden");
     }
 
-    // Summary Card
     document.getElementById("oppTitle").textContent = data.opportunityTitle;
     document.getElementById("oppOrg").textContent = data.organizationName;
     document.getElementById("matchScore").textContent = `${data.matchScore}% Fit`;
@@ -123,6 +128,97 @@ inspectBtn.addEventListener("click", async () => {
     showStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     inspectBtn.disabled = false;
+  }
+});
+
+analyzePageBtn.addEventListener("click", async () => {
+  analyzePageBtn.disabled = true;
+  showStatus("Reading visible page text in your tab & running Eligibility + Preparation Agents...");
+  fieldsContainer.innerHTML = "";
+  capabilityBox.classList.add("hidden");
+
+  try {
+    const tab = await getActiveTab();
+    if (!tab || !tab.id) throw new Error("No active browser tab found.");
+    currentTabId = tab.id;
+
+    const inspectRes = await ensureContentScript(tab.id);
+    if (!inspectRes?.ok) throw new Error("Could not read active tab.");
+    lastInspection = inspectRes.payload;
+
+    const baseUrl = backendInput.value.trim().replace(/\/$/, "");
+    const analyzeRes = await fetch(`${baseUrl}/api/agent/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: lastInspection.url,
+        rawText: lastInspection.pageContextText,
+      }),
+    });
+    const analyzeData = await analyzeRes.json();
+    if (!analyzeRes.ok) throw new Error(analyzeData.error || "Analysis failed");
+
+    const opp = analyzeData.opportunity;
+    const prepRes = await fetch(`${baseUrl}/api/agent/prepare`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ opportunity: opp }),
+    });
+    const prepData = await prepRes.json();
+    if (!prepRes.ok) throw new Error(prepData.error || "Preparation failed");
+
+    const app = prepData.application;
+    connBadge.textContent = analyzeData.mode === "gemini" ? "Gemini Live" : "Offline Mode";
+    capabilityBox.textContent = `${opp.capabilityMode.toUpperCase()}: ${opp.capabilityNote}`;
+    capabilityBox.classList.remove("hidden");
+
+    document.getElementById("oppTitle").textContent = opp.title;
+    document.getElementById("oppOrg").textContent = opp.organization;
+    document.getElementById("matchScore").textContent = `${opp.matchScore}% Fit`;
+    document.getElementById("matchNote").textContent = opp.matchSummary;
+    document.getElementById("statDetected").textContent = `${opp.requirements?.length || 0} reqs checked`;
+    document.getElementById("statMatched").textContent = `${app.answers?.length || 0} answers ready`;
+    document.getElementById("statAttention").textContent = `${app.unverifiedCount || 0} gaps`;
+    summaryCard.classList.remove("hidden");
+
+    const copyMappings = [
+      {
+        id: "cover_letter",
+        label: "Tailored Cover Letter",
+        value: app.coverLetter,
+        source: "ai_generated",
+        confidence: 0.9,
+        evidenceNote: "Saved to your ApplyOS Approval Queue",
+        action: "ask_user",
+      },
+      ...(app.answers || []).map((a, idx) => ({
+        id: `ans_${idx}`,
+        label: a.question,
+        value: a.answer,
+        source: a.source,
+        confidence: a.confidence,
+        evidenceNote: a.evidenceNote,
+        action: "ask_user",
+      })),
+    ];
+    lastResponse = {
+      opportunityTitle: opp.title,
+      organizationName: opp.organization,
+      matchScore: opp.matchScore,
+      mappings: copyMappings,
+    };
+    renderMappings(copyMappings);
+    footerBar.classList.remove("hidden");
+    fillBtn.disabled = true;
+    fillBtn.textContent = "Copy Answers Above or Click Apply on Page";
+
+    showStatus(
+      `Saved "${opp.title}" (${opp.matchScore}% match) & prepared tailored answers in your ApplyOS Dashboard!`
+    );
+  } catch (err) {
+    showStatus(`Analyze error: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    analyzePageBtn.disabled = false;
   }
 });
 

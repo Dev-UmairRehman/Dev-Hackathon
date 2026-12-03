@@ -5,12 +5,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cloud,
+  Copy,
   FileText,
   FolderSync,
+  KeyRound,
   Loader2,
   Mic,
   MicOff,
   RefreshCw,
+  Settings2,
   ShieldAlert,
   Trash2,
   Upload,
@@ -31,9 +34,16 @@ export default function VaultPage() {
     configured: boolean;
     connected: boolean;
     userEmail: string | null;
+    configSource?: string;
+    clientIdHint?: string;
+    redirectUri?: string;
   }>({ configured: false, connected: false, userEmail: null });
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [selectedDriveIds, setSelectedDriveIds] = useState<string[]>([]);
+  const [showDriveSetup, setShowDriveSetup] = useState(false);
+  const [driveClientId, setDriveClientId] = useState("");
+  const [driveClientSecret, setDriveClientSecret] = useState("");
+  const [driveRedirectUri, setDriveRedirectUri] = useState("");
 
   const [category, setCategory] = useState<VaultDocument["category"]>("resume");
   const [pasteTitle, setPasteTitle] = useState("");
@@ -57,6 +67,12 @@ export default function VaultPage() {
     setProfile(profJson.profile);
     setDocuments(docsJson.documents || []);
     setDriveStatus(driveJson);
+    setDriveRedirectUri(
+      driveJson.redirectUri || `${window.location.origin}/api/google-drive/callback`
+    );
+    if (!driveJson.configured) {
+      setShowDriveSetup(true);
+    }
 
     if (driveJson.connected) {
       const filesRes = await fetch("/api/google-drive/files");
@@ -64,12 +80,58 @@ export default function VaultPage() {
         const filesJson = await filesRes.json();
         setDriveFiles(filesJson.files || []);
       }
+    } else {
+      setDriveFiles([]);
     }
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("driveConnected") === "1") {
+      setNotice("Google Drive connected! Select files below to sync into your Vault.");
+    } else if (params.get("driveError")) {
+      setNotice(`Google Drive OAuth error: ${params.get("driveError")}`);
+    }
     refreshAll();
   }, []);
+
+  async function handleSaveDriveCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("drive_cfg");
+    setNotice(null);
+    try {
+      const res = await fetch("/api/google-drive/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: driveClientId,
+          clientSecret: driveClientSecret,
+          redirectUri: driveRedirectUri,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setDriveClientSecret("");
+      setShowDriveSetup(false);
+      setNotice("Google Drive OAuth credentials saved! Click 'Connect Google Drive' to sign in.");
+      await refreshAll();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to save Drive credentials");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleDisconnectDrive() {
+    setBusy("drive_disc");
+    try {
+      await fetch("/api/google-drive/auth", { method: "DELETE" });
+      setNotice("Disconnected Google Drive session.");
+      await refreshAll();
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -320,16 +382,100 @@ export default function VaultPage() {
                 <Cloud className="h-4 w-4 text-sky-400" />
                 Google Drive Vault Sync
               </h2>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                  driveStatus.connected
-                    ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                    : "bg-slate-800 text-slate-400 border-slate-700"
-                }`}
-              >
-                {driveStatus.connected ? "Connected" : "Not Connected"}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowDriveSetup((v) => !v)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                  title="Configure Google Drive OAuth Client ID & Secret"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                </button>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                    driveStatus.connected
+                      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                      : driveStatus.configured
+                        ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
+                        : "bg-slate-800 text-slate-400 border-slate-700"
+                  }`}
+                >
+                  {driveStatus.connected
+                    ? "Connected"
+                    : driveStatus.configured
+                      ? "Ready to Connect"
+                      : "Setup Required"}
+                </span>
+              </div>
             </div>
+
+            {showDriveSetup && (
+              <form
+                onSubmit={handleSaveDriveCredentials}
+                className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-2.5 text-xs"
+              >
+                <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>Google Cloud OAuth Credentials</span>
+                </div>
+                <input
+                  type="text"
+                  required
+                  placeholder="Google Client ID (xxx.apps.googleusercontent.com)"
+                  value={driveClientId}
+                  onChange={(e) => setDriveClientId(e.target.value)}
+                  className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+                />
+                <input
+                  type="password"
+                  required
+                  placeholder="Google Client Secret"
+                  value={driveClientSecret}
+                  onChange={(e) => setDriveClientSecret(e.target.value)}
+                  className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+                />
+                <div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Authorized Redirect URI (add in Google Cloud)</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(driveRedirectUri);
+                        setNotice("Copied Redirect URI to clipboard!");
+                      }}
+                      className="inline-flex items-center gap-1 text-sky-400 hover:underline cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={driveRedirectUri}
+                    onChange={(e) => setDriveRedirectUri(e.target.value)}
+                    className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy === "drive_cfg"}
+                    className="flex-1 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
+                  >
+                    {busy === "drive_cfg" ? "Saving..." : "Save Credentials"}
+                  </button>
+                  {driveStatus.configured && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDriveSetup(false)}
+                      className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
 
             {driveStatus.connected ? (
               <div className="space-y-3">
@@ -360,14 +506,23 @@ export default function VaultPage() {
                     );
                   })}
                 </div>
-                <button
-                  onClick={handleSyncDrive}
-                  disabled={busy === "drive_sync" || selectedDriveIds.length === 0}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold cursor-pointer"
-                >
-                  <FolderSync className="h-4 w-4" />
-                  Sync Selected Drive Files
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleSyncDrive}
+                    disabled={busy === "drive_sync" || selectedDriveIds.length === 0}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    <FolderSync className="h-4 w-4" />
+                    Sync Selected
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectDrive}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
+                  >
+                    Disconnect
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -375,18 +530,28 @@ export default function VaultPage() {
                   Authorize read-only Google Drive access to pull your CVs, Google Docs, and transcripts automatically.
                 </p>
                 {driveStatus.configured ? (
-                  <a
-                    href="/api/google-drive/auth"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-200 transition"
-                  >
-                    Connect Google Drive OAuth
-                  </a>
-                ) : (
-                  <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] text-slate-400">
-                    Add <code className="text-sky-300">GOOGLE_CLIENT_ID</code> &amp;{" "}
-                    <code className="text-sky-300">GOOGLE_CLIENT_SECRET</code> in{" "}
-                    <code className="text-sky-300">.env.local</code> to enable live Drive OAuth, or upload files directly below.
+                  <div className="space-y-2">
+                    <a
+                      href="/api/google-drive/auth"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-200 transition"
+                    >
+                      Connect Google Drive OAuth
+                    </a>
+                    <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                      <span>Client: {driveStatus.clientIdHint}</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowDriveSetup(true)}
+                        className="text-sky-400 hover:underline cursor-pointer"
+                      >
+                        Edit Credentials
+                      </button>
+                    </div>
                   </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Enter your Google OAuth Client ID &amp; Secret above to enable live Drive OAuth, or upload files directly below.
+                  </p>
                 )}
               </div>
             )}
