@@ -19,26 +19,28 @@ export async function POST(req: NextRequest) {
 
     const opportunity =
       body.opportunity ||
-      listOpportunities().find((o) => o.id === body.opportunityId);
+      (await listOpportunities()).find((o) => o.id === body.opportunityId);
 
     if (!opportunity) {
       return NextResponse.json({ error: "Opportunity not found" }, { status: 404 });
     }
 
-    const profile = getProfile();
-    const memory = listSmartMemory();
-    const docNames = listDocuments().map((d) => d.name);
+    const [profile, memory, docs] = await Promise.all([
+      getProfile(),
+      listSmartMemory(),
+      listDocuments(),
+    ]);
 
     const result = await runApplicationPreparationAgent({
       opportunity,
       profile,
       memory,
-      availableDocNames: docNames,
+      availableDocNames: docs.map((d) => d.name),
     });
 
-    const saved = saveApplication(result.application);
+    const saved = await saveApplication(result.application);
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Application Preparation Agent",
       action: `Prepared ${saved.title}`,
       detail: `Completed ${saved.fieldsCompleted}/${saved.fieldsTotal} answers, awaiting human approval (${result.modelUsed}).`,

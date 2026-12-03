@@ -13,18 +13,19 @@ import { runProfileExtractionAgent } from "@/lib/agents/profileAgent";
 import type { VaultDocument } from "@/lib/types";
 
 export async function GET() {
-  const documents = listDocuments().map((d) => ({
-    ...d,
-    rawBase64: undefined, // Keep API payload lightweight
-  }));
-  return NextResponse.json({ documents });
+  const docs = await listDocuments();
+  return NextResponse.json({
+    documents: docs.map((d) => ({
+      ...d,
+      rawBase64: undefined,
+    })),
+  });
 }
 
 export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get("content-type") || "";
 
-    // Action requests (seed demo / clear workspace)
     if (contentType.includes("application/json")) {
       const body = (await req.json()) as {
         action?: "seed_demo" | "clear_all" | "add_text";
@@ -34,16 +35,17 @@ export async function POST(req: NextRequest) {
       };
 
       if (body.action === "seed_demo") {
-        seedDemoWorkspace();
+        await seedDemoWorkspace();
+        const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
         return NextResponse.json({
           ok: true,
-          profile: getProfile(),
-          documents: listDocuments().map((d) => ({ ...d, rawBase64: undefined })),
+          profile,
+          documents: docs.map((d) => ({ ...d, rawBase64: undefined })),
         });
       }
 
       if (body.action === "clear_all") {
-        const empty = clearWorkspace();
+        const empty = await clearWorkspace();
         return NextResponse.json({ ok: true, profile: empty, documents: [] });
       }
 
@@ -59,11 +61,11 @@ export async function POST(req: NextRequest) {
           status: "indexed",
           createdAt: new Date().toISOString(),
         };
-        saveDocument(doc);
-        const allDocs = listDocuments();
-        const extracted = await runProfileExtractionAgent(allDocs, getProfile());
-        saveProfile(extracted.profile);
-        logAgentStep({
+        await saveDocument(doc);
+        const [allDocs, currentProfile] = await Promise.all([listDocuments(), getProfile()]);
+        const extracted = await runProfileExtractionAgent(allDocs, currentProfile);
+        await saveProfile(extracted.profile);
+        await logAgentStep({
           agent: "Profile & Evidence Agent",
           action: `Indexed ${doc.name}`,
           detail: `Re-synthesized identity profile (${extracted.modelUsed}).`,
@@ -79,7 +81,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Multipart file upload (PDF, TXT, MD, PNG, JPG)
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const category =
@@ -115,12 +116,12 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    saveDocument(doc);
-    const allDocs = listDocuments();
-    const extracted = await runProfileExtractionAgent(allDocs, getProfile());
-    saveProfile(extracted.profile);
+    await saveDocument(doc);
+    const [allDocs, currentProfile] = await Promise.all([listDocuments(), getProfile()]);
+    const extracted = await runProfileExtractionAgent(allDocs, currentProfile);
+    await saveProfile(extracted.profile);
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Profile & Evidence Agent",
       action: `Uploaded & parsed ${file.name}`,
       detail: `Extracted ${extracted.profile.citations.length} verified citations via ${extracted.modelUsed}.`,
@@ -147,6 +148,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Missing document id" }, { status: 400 });
   }
-  deleteDocument(id);
+  await deleteDocument(id);
   return NextResponse.json({ ok: true });
 }

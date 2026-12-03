@@ -15,7 +15,7 @@ ApplyOS transforms a candidate's scattered resumes, transcripts, experience lett
    - **Opportunity Discovery Agent (`src/lib/agents/discoveryAgent.ts`)**: Curates and ranks opportunities based on daily missions (remote tech roles, HEC/Erasmus scholarships, fellowships).
    - **Eligibility Intelligence & Preparation Agent (`src/lib/agents/eligibilityAgent.ts`)**: Parses public URLs, pasted descriptions, or uploaded screenshots (VLM), verifies each requirement against Vault citations, and prepares editable cover letters & answers for human review.
    - **Dynamic Form Intelligence Agent (`src/lib/agents/formCopilotAgent.ts`)**: Powers the Chrome Extension by mapping live DOM form fields (`input`, `select`, `textarea`, `checkbox`, `file`) to Verified Profile + Smart Application Memory, while respecting domain policies (e.g., Safe Copy-Ready Copilot mode for LinkedIn, human pause for CAPTCHAs).
-   - **Zero-Config Persistence (`src/lib/db.ts`)**: Built-in `node:sqlite` database (`web/data/applyos.db`) pre-seeded with a Pakistani CS graduate demo vault (`Umair Rehman`) + 1-click reset to upload your own files.
+   - **Persistence (`src/lib/db.ts`)**: Dual-engine database layer supporting **Supabase PostgreSQL** (when `DATABASE_URL` is configured, schema in `web/supabase/schema.sql`) with zero-config `node:sqlite` fallback (`web/data/applyos.db`), pre-seeded with a Pakistani CS graduate demo vault (`Umair Rehman`) + 1-click reset.
    - **Interactive Demo Portals (`/demo-portals`)**: Three structurally distinct forms (`tech-job`, `erasmus-scholarship`, and `grant-fellowship` with a simulated CAPTCHA gate) for reliable live demos.
 
 2. **ApplyOS Chrome Extension (`extension/`)**
@@ -56,3 +56,21 @@ gcloud run deploy applyos \
   --set-env-vars "GEMINI_API_KEY=YOUR_KEY"
 ```
 After deployment, paste your Cloud Run `https://...run.app` URL into the **ApplyOS Backend URL** box inside the Chrome Extension Side Panel.
+
+---
+
+## Team Git Branch Workflow
+
+All developers collaborate using their dedicated feature branches and merge verified updates into `main`:
+- `main` — stable production & integration branch (pull from here)
+- `dev-umair-rehman`
+- `dev-sim`
+- `dev-umar`
+- `dev-hozi-khan`
+
+```bash
+git checkout dev-your-name
+git pull origin main
+# make changes, test, and push
+git push origin dev-your-name
+```

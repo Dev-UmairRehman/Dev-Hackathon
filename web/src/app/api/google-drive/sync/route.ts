@@ -19,7 +19,7 @@ import type { VaultDocument } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
-    const stored = getOAuthToken<GoogleDriveTokenData>("google_drive");
+    const stored = await getOAuthToken<GoogleDriveTokenData>("google_drive");
     if (!stored) {
       return NextResponse.json({ error: "Google Drive is not connected" }, { status: 401 });
     }
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
 
     const fresh = await refreshGoogleAccessToken(stored);
-    saveOAuthToken("google_drive", fresh as unknown as Record<string, unknown>);
+    await saveOAuthToken("google_drive", fresh as unknown as Record<string, unknown>);
 
     const synced: VaultDocument[] = [];
     for (const file of body.files) {
@@ -51,14 +51,15 @@ export async function POST(req: NextRequest) {
         status: "indexed",
         createdAt: new Date().toISOString(),
       };
-      saveDocument(doc);
+      await saveDocument(doc);
       synced.push({ ...doc, rawBase64: undefined });
     }
 
-    const extracted = await runProfileExtractionAgent(listDocuments(), getProfile());
-    saveProfile(extracted.profile);
+    const [allDocs, currentProfile] = await Promise.all([listDocuments(), getProfile()]);
+    const extracted = await runProfileExtractionAgent(allDocs, currentProfile);
+    await saveProfile(extracted.profile);
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Google Drive Sync + Profile Agent",
       action: `Synced ${synced.length} Drive file(s)`,
       detail: `Updated structured profile with ${extracted.profile.citations.length} verified citations via ${extracted.modelUsed}.`,

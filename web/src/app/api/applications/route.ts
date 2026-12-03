@@ -14,7 +14,8 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
-  return NextResponse.json({ applications: listApplications() });
+  const applications = await listApplications();
+  return NextResponse.json({ applications });
 }
 
 export async function POST(req: NextRequest) {
@@ -44,20 +45,20 @@ export async function POST(req: NextRequest) {
       updatedAt: now,
     };
 
-    const saved = saveApplication(app);
+    const saved = await saveApplication(app);
 
-    // Automatically learn long-form answers into Smart Memory on approval/submission
     for (const ans of answers) {
       if (ans.answer.length >= 40 && ans.question.length >= 8) {
-        saveSmartMemory({
+        await saveSmartMemory({
           id: `mem_${Buffer.from(ans.question).toString("base64url").slice(0, 16)}`,
-          questionPattern: ans.question
-            .toLowerCase()
-            .replace(/[^a-z0-9\s]/g, "")
-            .split(/\s+/)
-            .filter((w) => w.length > 3)
-            .slice(0, 4)
-            .join("|") || ans.question.toLowerCase(),
+          questionPattern:
+            ans.question
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, "")
+              .split(/\s+/)
+              .filter((w) => w.length > 3)
+              .slice(0, 4)
+              .join("|") || ans.question.toLowerCase(),
           canonicalQuestion: ans.question,
           approvedAnswer: ans.answer,
           category: "other",
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Human Approval Gate",
       action: `${saved.status === "submitted" ? "Submitted" : "Saved"} ${saved.title}`,
       detail: `Explicit user approval recorded for ${saved.organization}.`,
@@ -87,14 +88,14 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<ApplicationRecord> & { id: string };
-    const existing = getApplication(body.id);
+    const existing = await getApplication(body.id);
     if (!existing) {
       return NextResponse.json({ error: "Application not found" }, { status: 404 });
     }
 
     const now = new Date().toISOString();
     const nextStatus = body.status || existing.status;
-    const updated = saveApplication({
+    const updated = await saveApplication({
       ...existing,
       ...body,
       status: nextStatus,
@@ -106,7 +107,7 @@ export async function PATCH(req: NextRequest) {
     if (nextStatus === "approved" || nextStatus === "submitted") {
       for (const ans of updated.answers) {
         if (ans.answer.length >= 40) {
-          saveSmartMemory({
+          await saveSmartMemory({
             id: `mem_${Buffer.from(ans.question).toString("base64url").slice(0, 16)}`,
             questionPattern:
               ans.question
@@ -125,7 +126,7 @@ export async function PATCH(req: NextRequest) {
           });
         }
       }
-      logAgentStep({
+      await logAgentStep({
         agent: "Human Approval Gate",
         action: `User ${nextStatus} ${updated.title}`,
         detail: `Synced ${updated.answers.length} approved answers to Smart Memory.`,
@@ -147,6 +148,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Missing application id" }, { status: 400 });
   }
-  deleteApplication(id);
+  await deleteApplication(id);
   return NextResponse.json({ ok: true });
 }

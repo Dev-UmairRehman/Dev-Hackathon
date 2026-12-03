@@ -8,7 +8,8 @@ import {
 } from "@/lib/db";
 
 export async function GET() {
-  return NextResponse.json({ opportunities: listOpportunities() });
+  const opportunities = await listOpportunities();
+  return NextResponse.json({ opportunities });
 }
 
 export async function POST(req: NextRequest) {
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
       count?: number;
     };
 
-    const profile = getProfile();
+    const profile = await getProfile();
     const result = await runOpportunityDiscoveryAgent(
       profile,
       body.missionPrompt || "",
@@ -26,20 +27,21 @@ export async function POST(req: NextRequest) {
     );
 
     for (const opp of result.opportunities) {
-      saveOpportunity(opp);
+      await saveOpportunity(opp);
     }
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Opportunity Discovery Agent",
       action: `Discovered ${result.opportunities.length} opportunities`,
       detail: `Ranked against verified profile (${result.modelUsed}).`,
       timestamp: new Date().toISOString(),
     });
 
+    const opportunities = await listOpportunities();
     return NextResponse.json({
       ok: true,
       discovered: result.opportunities,
-      opportunities: listOpportunities(),
+      opportunities,
       mode: result.mode,
       modelUsed: result.modelUsed,
     });

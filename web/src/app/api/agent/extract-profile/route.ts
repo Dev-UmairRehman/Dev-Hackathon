@@ -4,7 +4,7 @@ import { getProfile, listDocuments, logAgentStep, saveProfile } from "@/lib/db";
 
 export async function POST() {
   try {
-    const docs = listDocuments();
+    const docs = await listDocuments();
     if (docs.length === 0) {
       return NextResponse.json(
         { error: "Your Data Vault has no documents yet. Upload a CV/transcript or load the sample Vault." },
@@ -12,10 +12,11 @@ export async function POST() {
       );
     }
 
-    const result = await runProfileExtractionAgent(docs, getProfile());
-    const saved = saveProfile(result.profile);
+    const current = await getProfile();
+    const result = await runProfileExtractionAgent(docs, current);
+    const saved = await saveProfile(result.profile);
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Profile & Evidence Agent",
       action: "Re-extracted Identity Profile",
       detail: `Synthesized ${saved.skills.length} skills, ${saved.education.length} education entries, and ${saved.citations.length} citations (${result.modelUsed}).`,

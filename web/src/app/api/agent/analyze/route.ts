@@ -44,17 +44,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const profile = await getProfile();
     const result = await runEligibilityAnalysisAgent({
       url,
       rawText: rawText || "Analyze the attached opportunity screenshot.",
       screenshotBase64: body.screenshotBase64,
       screenshotMimeType: body.screenshotMimeType,
-      profile: getProfile(),
+      profile,
     });
 
-    const saved = saveOpportunity(result.opportunity);
+    const saved = await saveOpportunity(result.opportunity);
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Eligibility Intelligence Agent",
       action: `Analyzed ${saved.title}`,
       detail: `Match score: ${saved.matchScore}% (${saved.recommendation}) via ${result.modelUsed}.`,

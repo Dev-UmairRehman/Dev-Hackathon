@@ -9,11 +9,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please speak or type your profile update." }, { status: 400 });
     }
 
-    const current = getProfile();
+    const current = await getProfile();
     const result = await runVoiceProfileUpdateAgent(body.text.trim(), current);
-    const saved = saveProfile(result.profile);
+    const saved = await saveProfile(result.profile);
 
-    saveDocument({
+    await saveDocument({
       id: `doc_voice_${Date.now()}`,
       name: `Voice_Intake_${new Date().toLocaleDateString("en-CA")}.txt`,
       mimeType: "text/plain",
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     });
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Accessibility Voice Agent",
       action: "Processed voice/bilingual update",
       detail: result.assistantReply,

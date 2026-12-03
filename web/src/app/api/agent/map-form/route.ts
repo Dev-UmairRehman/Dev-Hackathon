@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runDynamicFormCopilotAgent } from "@/lib/agents/formCopilotAgent";
-import {
-  getProfile,
-  listSmartMemory,
-  logAgentStep,
-} from "@/lib/db";
+import { getProfile, listSmartMemory, logAgentStep } from "@/lib/db";
 import type { FormFieldInput } from "@/lib/types";
 
 export async function OPTIONS() {
@@ -20,8 +16,7 @@ export async function POST(req: NextRequest) {
       fields?: FormFieldInput[];
     };
 
-    const profile = getProfile();
-    const memory = listSmartMemory();
+    const [profile, memory] = await Promise.all([getProfile(), listSmartMemory()]);
 
     const result = await runDynamicFormCopilotAgent({
       url: body.url || "https://unknown.local",
@@ -32,7 +27,7 @@ export async function POST(req: NextRequest) {
       memory,
     });
 
-    logAgentStep({
+    await logAgentStep({
       agent: "Chrome Extension Form Copilot",
       action: `Mapped ${result.mappings.length} fields on ${result.capability.domain}`,
       detail: `Mode: ${result.capability.mode}, Match: ${result.matchScore}% (${result.modelUsed}).`,

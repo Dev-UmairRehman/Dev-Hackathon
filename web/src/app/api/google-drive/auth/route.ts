@@ -8,7 +8,7 @@ import {
 
 export async function GET(req: NextRequest) {
   const statusOnly = req.nextUrl.searchParams.get("status") === "1";
-  const token = getOAuthToken<GoogleDriveTokenData>("google_drive");
+  const token = await getOAuthToken<GoogleDriveTokenData>("google_drive");
 
   if (statusOnly) {
     return NextResponse.json({
@@ -33,6 +33,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE() {
-  deleteOAuthToken("google_drive");
+  await deleteOAuthToken("google_drive");
   return NextResponse.json({ ok: true });
 }

@@ -3,7 +3,8 @@ import { deleteSmartMemory, listSmartMemory, saveSmartMemory } from "@/lib/db";
 import type { SmartMemoryItem } from "@/lib/types";
 
 export async function GET() {
-  return NextResponse.json({ memory: listSmartMemory() });
+  const memory = await listSmartMemory();
+  return NextResponse.json({ memory });
 }
 
 export async function POST(req: NextRequest) {
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
       lastUsedAt: now,
       createdAt: now,
     };
-    return NextResponse.json({ ok: true, item: saveSmartMemory(item) });
+    return NextResponse.json({ ok: true, item: await saveSmartMemory(item) });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to save memory" },
@@ -48,6 +49,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Missing memory id" }, { status: 400 });
   }
-  deleteSmartMemory(id);
+  await deleteSmartMemory(id);
   return NextResponse.json({ ok: true });
 }

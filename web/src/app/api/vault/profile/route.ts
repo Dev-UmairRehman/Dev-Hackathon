@@ -3,17 +3,15 @@ import { getProfile, listAgentLogs, saveProfile } from "@/lib/db";
 import type { UserProfile } from "@/lib/types";
 
 export async function GET() {
-  return NextResponse.json({
-    profile: getProfile(),
-    logs: listAgentLogs(15),
-  });
+  const [profile, logs] = await Promise.all([getProfile(), listAgentLogs(15)]);
+  return NextResponse.json({ profile, logs });
 }
 
 export async function PUT(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<UserProfile>;
-    const current = getProfile();
-    const updated = saveProfile({
+    const current = await getProfile();
+    const updated = await saveProfile({
       ...current,
       ...body,
       personal: {

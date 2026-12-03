@@ -24,6 +24,7 @@ import type {
 } from "@/lib/types";
 
 interface HealthInfo {
+  databaseBackend: "supabase-postgres" | "sqlite";
   geminiConfigured: boolean;
   googleDriveConfigured: boolean;
 }
@@ -108,6 +109,17 @@ export default function CommandCenterPage() {
             {health?.geminiConfigured
               ? "Gemini AI Agents: Live"
               : "Offline Fallback Mode (Add GEMINI_API_KEY)"}
+          </div>
+
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border bg-indigo-500/10 text-indigo-300 border-indigo-500/30">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                health?.databaseBackend === "supabase-postgres" ? "bg-emerald-400" : "bg-sky-400"
+              }`}
+            />
+            {health?.databaseBackend === "supabase-postgres"
+              ? "Supabase PostgreSQL: Connected"
+              : "Database: Local SQLite"}
           </div>
 
           <Link

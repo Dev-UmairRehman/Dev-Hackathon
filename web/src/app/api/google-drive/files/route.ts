@@ -8,12 +8,12 @@ import {
 
 export async function GET() {
   try {
-    const stored = getOAuthToken<GoogleDriveTokenData>("google_drive");
+    const stored = await getOAuthToken<GoogleDriveTokenData>("google_drive");
     if (!stored) {
       return NextResponse.json({ error: "Google Drive is not connected" }, { status: 401 });
     }
     const fresh = await refreshGoogleAccessToken(stored);
-    saveOAuthToken("google_drive", fresh as unknown as Record<string, unknown>);
+    await saveOAuthToken("google_drive", fresh as unknown as Record<string, unknown>);
     const files = await listDriveDocuments(fresh.access_token);
     return NextResponse.json({ files });
   } catch (err) {

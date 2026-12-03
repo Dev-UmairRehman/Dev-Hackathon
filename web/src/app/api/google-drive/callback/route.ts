@@ -18,8 +18,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const tokenData = await exchangeCodeForTokens(code, req.nextUrl.origin);
-    saveOAuthToken("google_drive", tokenData as unknown as Record<string, unknown>);
-    logAgentStep({
+    await saveOAuthToken("google_drive", tokenData as unknown as Record<string, unknown>);
+    await logAgentStep({
       agent: "Google Drive Connector",
       action: "Connected Google Drive",
       detail: `Authorized read-only vault sync${tokenData.userEmail ? ` for ${tokenData.userEmail}` : ""}.`,
