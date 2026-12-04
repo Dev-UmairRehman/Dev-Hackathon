@@ -10,6 +10,12 @@ const analyzePageBtn = document.getElementById("analyzePageBtn");
 const fillBtn = document.getElementById("fillBtn");
 const logBtn = document.getElementById("logBtn");
 const statusBox = document.getElementById("statusBox");
+const agentBanner = document.getElementById("agentBanner");
+const agentBadge = document.getElementById("agentBadge");
+const agentNameEl = document.getElementById("agentName");
+const agentDetailEl = document.getElementById("agentDetail");
+const agentCloseBtn = document.getElementById("agentCloseBtn");
+let agentHideTimer = null;
 const capabilityBox = document.getElementById("capabilityBox");
 const captchaBox = document.getElementById("captchaBox");
 const summaryCard = document.getElementById("summaryCard");
@@ -59,6 +65,53 @@ function apiHeaders() {
 function showStatus(msg) {
   statusBox.textContent = msg;
   statusBox.classList.remove("hidden");
+}
+
+function hideAgentBanner() {
+  if (agentHideTimer) {
+    clearTimeout(agentHideTimer);
+    agentHideTimer = null;
+  }
+  if (agentBanner) {
+    agentBanner.classList.add("hidden");
+    agentBanner.classList.remove("is-running", "is-done", "is-error");
+  }
+}
+
+if (agentCloseBtn) {
+  agentCloseBtn.addEventListener("click", hideAgentBanner);
+}
+
+function startAgentBanner(name, detail) {
+  if (!agentBanner) return;
+  if (agentHideTimer) {
+    clearTimeout(agentHideTimer);
+    agentHideTimer = null;
+  }
+  agentBanner.classList.remove("hidden", "is-done", "is-error");
+  agentBanner.classList.add("is-running");
+  if (agentBadge) agentBadge.textContent = "Agent Working";
+  if (agentNameEl) agentNameEl.textContent = name;
+  if (agentDetailEl) agentDetailEl.textContent = detail || "Executing agent task...";
+}
+
+function completeAgentBanner(name, detail, isError = false, autoHideMs = 4500) {
+  if (!agentBanner) return;
+  if (agentHideTimer) {
+    clearTimeout(agentHideTimer);
+    agentHideTimer = null;
+  }
+  agentBanner.classList.remove("hidden", "is-running", "is-done", "is-error");
+  agentBanner.classList.add(isError ? "is-error" : "is-done");
+  if (agentBadge) {
+    agentBadge.textContent = isError ? "Agent Issue" : "Agent Work Complete";
+  }
+  if (agentNameEl) agentNameEl.textContent = name;
+  if (agentDetailEl) {
+    agentDetailEl.textContent =
+      detail || (isError ? "Agent stopped with an error." : `${name} completed its work.`);
+  }
+  agentHideTimer = setTimeout(hideAgentBanner, autoHideMs);
 }
 
 async function getActiveTab() {
@@ -140,7 +193,11 @@ async function inspectAllFrames(tabId) {
 
 inspectBtn.addEventListener("click", async () => {
   inspectBtn.disabled = true;
-  showStatus("Inspecting live page & embedded frames with AutoApply AI Agent...");
+  startAgentBanner(
+    "Dynamic Form Copilot Agent",
+    "Scanning open browser tab & frames to detect inputs and map verified Profile data..."
+  );
+  showStatus("Dynamic Form Copilot Agent inspecting live page & embedded frames...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
   captchaBox.classList.add("hidden");
@@ -153,6 +210,12 @@ inspectBtn.addEventListener("click", async () => {
     lastInspection = await inspectAllFrames(tab.id);
 
     if (lastInspection.loginRequired && lastInspection.fields.length === 0) {
+      completeAgentBanner(
+        "Dynamic Form Copilot Agent",
+        "Login gate detected — sign in manually first, then run inspect again.",
+        false,
+        4500
+      );
       showStatus(
         "Login screen detected (AutoApply AI never reads passwords). Sign in inside this tab first, then click Inspect again."
       );
@@ -161,7 +224,7 @@ inspectBtn.addEventListener("click", async () => {
 
     if (!lastInspection.fields || lastInspection.fields.length === 0) {
       showStatus(
-        "No active form inputs detected on this page — automatically analyzing listing & preparing tailored answers..."
+        "No active form inputs detected on this page — switching to Eligibility & Application Prep Agents..."
       );
       await runJobPageAnalysis(lastInspection);
       return;
@@ -227,11 +290,19 @@ inspectBtn.addEventListener("click", async () => {
       fillBtn.textContent = "Fill Permitted Fields on Page";
     }
 
+    completeAgentBanner(
+      "Dynamic Form Copilot Agent",
+      `Completed work: mapped ${matchedCount} of ${mappings.length} form fields (${data.modelUsed}).`,
+      false,
+      4500
+    );
     showStatus(
-      `Analysis complete (${data.modelUsed}). Review answers below before filling.`
+      `Dynamic Form Copilot Agent completed work (${data.modelUsed}). Review answers below before filling.`
     );
   } catch (err) {
-    showStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    completeAgentBanner("Dynamic Form Copilot Agent", errMsg, true, 5000);
+    showStatus(`Error: ${errMsg}`);
   } finally {
     inspectBtn.disabled = false;
   }
@@ -239,7 +310,11 @@ inspectBtn.addEventListener("click", async () => {
 
 async function runJobPageAnalysis(existingInspection) {
   analyzePageBtn.disabled = true;
-  showStatus("Reading visible text directly from your active tab & preparing tailored package...");
+  startAgentBanner(
+    "Eligibility & Application Prep Agents",
+    "Reading visible opportunity text from your active tab and drafting tailored CV & answers..."
+  );
+  showStatus("Eligibility & Application Prep Agents reading active tab & preparing tailored package...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
 
@@ -299,7 +374,7 @@ async function runJobPageAnalysis(existingInspection) {
               value: app.tailoredCv,
               source: "verified_profile",
               confidence: 0.95,
-              evidenceNote: "Tailored exclusively from your verified Vault facts",
+              evidenceNote: "Tailored exclusively from your verified Profile facts",
               action: "ask_user",
             },
           ]
@@ -325,11 +400,19 @@ async function runJobPageAnalysis(existingInspection) {
     fillBtn.disabled = true;
     fillBtn.textContent = "Copy Answers Above & Apply on Page";
 
+    completeAgentBanner(
+      "Eligibility & Application Prep Agents",
+      `Completed work: prepared "${opp.title}" (${opp.matchScore}% fit, ${data.modelUsed}).`,
+      false,
+      4500
+    );
     showStatus(
       `Prepared "${opp.title}" (${opp.matchScore}% fit) with Tailored CV & Cover Letter (${data.modelUsed})!`
     );
   } catch (err) {
-    showStatus(`Analyze error: ${err instanceof Error ? err.message : String(err)}`);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    completeAgentBanner("Eligibility & Application Prep Agents", errMsg, true, 5000);
+    showStatus(`Analyze error: ${errMsg}`);
   } finally {
     analyzePageBtn.disabled = false;
   }
@@ -420,6 +503,10 @@ function renderMappings(mappings) {
 fillBtn.addEventListener("click", async () => {
   if (!currentTabId || !lastResponse) return;
   fillBtn.disabled = true;
+  startAgentBanner(
+    "Form Autofill & Attachment Agent",
+    "Filling permitted fields and attaching matched Profile files onto this page..."
+  );
   try {
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const missingUploads = (lastResponse.mappings || [])
@@ -481,10 +568,22 @@ fillBtn.addEventListener("click", async () => {
     }
 
     if (missingUploads.length > 0) {
+      completeAgentBanner(
+        "Form Autofill & Attachment Agent",
+        `Filled ${totalFilled} fields (${totalVerified} verified). Missing in Profile: ${missingUploads.join(", ")}.`,
+        false,
+        4500
+      );
       showStatus(
         `Filled ${totalFilled} fields (${totalVerified} verified). Missing in Profile: ${missingUploads.join(", ")} — upload it in your Profile tab so AutoApply AI can attach it.`
       );
     } else {
+      completeAgentBanner(
+        "Form Autofill & Attachment Agent",
+        `Completed work: filled ${totalFilled} fields (${totalVerified} DOM-verified).`,
+        false,
+        4500
+      );
       showStatus(
         `Filled ${totalFilled} fields (${totalVerified} verified in DOM).${
           allSkipped.length
@@ -494,7 +593,9 @@ fillBtn.addEventListener("click", async () => {
       );
     }
   } catch (err) {
-    showStatus(`Fill error: ${err instanceof Error ? err.message : String(err)}`);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    completeAgentBanner("Form Autofill & Attachment Agent", errMsg, true, 5000);
+    showStatus(`Fill error: ${errMsg}`);
   } finally {
     fillBtn.disabled = false;
   }
@@ -503,6 +604,10 @@ fillBtn.addEventListener("click", async () => {
 logBtn.addEventListener("click", async () => {
   if (!lastResponse || !lastInspection) return;
   logBtn.disabled = true;
+  startAgentBanner(
+    "Application Submission Agent",
+    `Logging approved application submission for "${lastResponse.opportunityTitle}"...`
+  );
   try {
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const answers = (lastResponse.mappings || [])
@@ -533,9 +638,17 @@ logBtn.addEventListener("click", async () => {
       }),
     });
     if (!res.ok) throw new Error("Failed to log submission");
+    completeAgentBanner(
+      "Application Submission Agent",
+      `Completed work: logged submission for "${lastResponse.opportunityTitle}".`,
+      false,
+      4500
+    );
     showStatus("Approved submission logged to AutoApply AI Applications!");
   } catch (err) {
-    showStatus(`Log error: ${err instanceof Error ? err.message : String(err)}`);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    completeAgentBanner("Application Submission Agent", errMsg, true, 5000);
+    showStatus(`Log error: ${errMsg}`);
   } finally {
     logBtn.disabled = false;
   }

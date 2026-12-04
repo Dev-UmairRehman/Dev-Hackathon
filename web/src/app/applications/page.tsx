@@ -16,9 +16,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { SpeakButton } from "@/components/SpeakButton";
+import { useAgentActivity } from "@/components/AgentActivityContext";
 import type { ApplicationRecord } from "@/lib/types";
 
 export default function ApplicationsPage() {
+  const { runWithAgent } = useAgentActivity();
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
@@ -53,18 +55,40 @@ export default function ApplicationsPage() {
 
   async function updateSelected(patch: Partial<ApplicationRecord>, noticeText?: string) {
     if (!selected) return;
-    const res = await fetch("/api/applications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...selected, ...patch, id: selected.id }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    const isSubmission = patch.status === "submitted";
+    const sendPatch = async () => {
+      const res = await fetch("/api/applications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...selected, ...patch, id: selected.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update application");
       setApplications((prev) =>
         prev.map((a) => (a.id === selected.id ? data.application : a))
       );
       if (noticeText) setMessage(noticeText);
+      return data;
+    };
+
+    if (isSubmission) {
+      try {
+        await runWithAgent(
+          {
+            agentName: "Application Submission Agent",
+            runningDetail: `Recording final human approval & logging submission for "${selected.title}"...`,
+            completedDetail: `Approved & logged submission for "${selected.title}".`,
+            autoHideMs: 4500,
+          },
+          sendPatch
+        );
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : "Submission failed");
+      }
+      return;
     }
+
+    await sendPatch();
   }
 
   return (
@@ -286,17 +310,29 @@ export default function ApplicationsPage() {
                         setTailoring(true);
                         setMessage(null);
                         try {
-                          const res = await fetch("/api/agent/tailor-cv", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ applicationId: selected.id }),
-                          });
-                          const data = await res.json();
-                          if (!res.ok) throw new Error(data.error);
-                          setApplications((prev) =>
-                            prev.map((a) => (a.id === selected.id ? data.application : a))
+                          await runWithAgent(
+                            {
+                              agentName: "Tailored CV & Dossier Agent",
+                              runningDetail: `Generating ATS-ready tailored CV strictly from your verified Profile for "${selected.title}"...`,
+                              completedDetail: (data) =>
+                                `Generated ATS-ready tailored CV for "${selected.title}" (${data.modelUsed}).`,
+                              autoHideMs: 4500,
+                            },
+                            async () => {
+                              const res = await fetch("/api/agent/tailor-cv", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ applicationId: selected.id }),
+                              });
+                              const data = await res.json();
+                              if (!res.ok) throw new Error(data.error || "Failed to tailor CV");
+                              setApplications((prev) =>
+                                prev.map((a) => (a.id === selected.id ? data.application : a))
+                              );
+                              setMessage(`Generated tailored CV via ${data.modelUsed}.`);
+                              return data;
+                            }
                           );
-                          setMessage(`Generated tailored CV via ${data.modelUsed}.`);
                         } catch (err) {
                           setMessage(
                             err instanceof Error ? err.message : "Failed to tailor CV"

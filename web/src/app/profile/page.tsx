@@ -21,9 +21,11 @@ import {
   X,
 } from "lucide-react";
 import type { Opportunity, UserProfile, VaultDocument } from "@/lib/types";
+import { useAgentActivity } from "@/components/AgentActivityContext";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { runWithAgent } = useAgentActivity();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [liveOpportunities, setLiveOpportunities] = useState<Opportunity[]>([]);
@@ -77,33 +79,49 @@ export default function ProfilePage() {
     if (files.length === 0) return;
     setBusy("upload");
     setNotice(null);
+    const inputEl = e.target;
     try {
-      let lastModel = "gemini";
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (files.length > 1) {
-          setNotice(`Uploading & extracting file ${i + 1} of ${files.length}: "${file.name}"...`);
+      const { count, lastModel } = await runWithAgent(
+        {
+          agentName: "Profile & Evidence Extraction Agent",
+          runningDetail:
+            files.length === 1
+              ? `Reading and extracting "${files[0].name}" into your Profile...`
+              : `Reading and extracting ${files.length} uploaded files into your Profile...`,
+          completedDetail: ({ count: doneCount, lastModel: model }) =>
+            `${doneCount === 1 ? "Extracted document" : `Extracted ${doneCount} documents`} and updated Verified Profile (${model}).`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          let modelUsed = "gemini";
+          for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            if (files.length > 1) {
+              setNotice(`Uploading & extracting file ${i + 1} of ${files.length}: "${file.name}"...`);
+            }
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("category", category);
+            const res = await fetch("/api/vault/documents", { method: "POST", body: formData });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || `Failed to upload ${file.name}`);
+            setProfile(data.profile);
+            modelUsed = data.modelUsed || modelUsed;
+          }
+          await refreshAll();
+          return { count: files.length, lastModel: modelUsed };
         }
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("category", category);
-        const res = await fetch("/api/vault/documents", { method: "POST", body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `Failed to upload ${file.name}`);
-        setProfile(data.profile);
-        lastModel = data.modelUsed || lastModel;
-      }
-      setNotice(
-        files.length === 1
-          ? `Uploaded "${files[0].name}" and updated your profile (${lastModel}).`
-          : `Uploaded ${files.length} files and updated your profile (${lastModel}).`
       );
-      await refreshAll();
+      setNotice(
+        count === 1
+          ? `Uploaded "${files[0].name}" and updated your profile (${lastModel}).`
+          : `Uploaded ${count} files and updated your profile (${lastModel}).`
+      );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setBusy(null);
-      e.target.value = "";
+      inputEl.value = "";
     }
   }
 
@@ -112,23 +130,35 @@ export default function ProfilePage() {
     setBusy("text");
     setNotice(null);
     try {
-      const res = await fetch("/api/vault/documents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "add_text",
-          name: pasteTitle.trim() || "Profile_Note.txt",
-          category,
-          text: pasteText,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setPasteTitle("");
-      setPasteText("");
-      setProfile(data.profile);
-      setNotice(`Saved note and re-synthesized verified profile (${data.modelUsed}).`);
-      await refreshAll();
+      await runWithAgent(
+        {
+          agentName: "Profile & Evidence Extraction Agent",
+          runningDetail: "Parsing pasted text note and synthesizing your Verified Profile...",
+          completedDetail: (data) =>
+            `Saved note and updated Verified Profile (${data.modelUsed || "gemini"}).`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/vault/documents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "add_text",
+              name: pasteTitle.trim() || "Profile_Note.txt",
+              category,
+              text: pasteText,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+          setPasteTitle("");
+          setPasteText("");
+          setProfile(data.profile);
+          setNotice(`Saved note and re-synthesized verified profile (${data.modelUsed}).`);
+          await refreshAll();
+          return data;
+        }
+      );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Failed to save note");
     } finally {
@@ -158,11 +188,24 @@ export default function ProfilePage() {
     setBusy("extract");
     setNotice(null);
     try {
-      const res = await fetch("/api/agent/extract-profile", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setProfile(data.profile);
-      setNotice(`Profile & Evidence Agent finished (${data.modelUsed}).`);
+      await runWithAgent(
+        {
+          agentName: "Profile & Evidence Extraction Agent",
+          runningDetail:
+            "Re-reading uploaded documents to extract structured facts & source citations...",
+          completedDetail: (data) =>
+            `Re-extracted Verified Profile and citations (${data.modelUsed || "gemini"}).`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/agent/extract-profile", { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Extraction failed");
+          setProfile(data.profile);
+          setNotice(`Profile & Evidence Extraction Agent finished (${data.modelUsed}).`);
+          return data;
+        }
+      );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Extraction failed");
     } finally {
@@ -214,17 +257,29 @@ export default function ProfilePage() {
     setBusy("voice");
     setNotice(null);
     try {
-      const res = await fetch("/api/agent/voice-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: voiceText }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setProfile(data.profile);
-      setVoiceText("");
-      setNotice(data.assistantReply);
-      await refreshAll();
+      await runWithAgent(
+        {
+          agentName: "Voice Intake Agent (EN / اردو)",
+          runningDetail: "Interpreting EN / اردو update and merging verified facts into Profile...",
+          completedDetail: (data) =>
+            data.assistantReply || "Voice Intake merged your updates safely into Profile.",
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/agent/voice-profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: voiceText }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Voice update failed");
+          setProfile(data.profile);
+          setVoiceText("");
+          setNotice(data.assistantReply);
+          await refreshAll();
+          return data;
+        }
+      );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Voice update failed");
     } finally {
@@ -237,24 +292,42 @@ export default function ProfilePage() {
     setBusy(rescoreToo ? "save_rescore" : "save_pref");
     setNotice(null);
     try {
-      const res = await fetch("/api/vault/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Save failed");
-      setProfile(data.profile);
+      const saveProfile = async () => {
+        const res = await fetch("/api/vault/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(profile),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Save failed");
+        setProfile(data.profile);
+        return data;
+      };
 
       if (rescoreToo) {
-        const scoreRes = await fetch("/api/agent/rescore", { method: "POST" });
-        const scoreData = await scoreRes.json();
-        if (!scoreRes.ok) throw new Error(scoreData.error || "Re-score failed");
-        setLiveOpportunities(scoreData.opportunities || []);
-        setNotice(
-          `Saved profile details for ${data.profile.personal.fullName || "you"} and re-scored ${scoreData.opportunities?.length || 0} opportunities (${scoreData.modelUsed}).`
+        await runWithAgent(
+          {
+            agentName: "Batch Re-Scoring Agent",
+            runningDetail:
+              "Saving Profile changes and re-scoring live opportunities against updated criteria...",
+            completedDetail: ({ scoreData }) =>
+              `Re-scored ${scoreData.opportunities?.length || 0} opportunities against your updated Profile (${scoreData.modelUsed}).`,
+            autoHideMs: 4500,
+          },
+          async () => {
+            const data = await saveProfile();
+            const scoreRes = await fetch("/api/agent/rescore", { method: "POST" });
+            const scoreData = await scoreRes.json();
+            if (!scoreRes.ok) throw new Error(scoreData.error || "Re-score failed");
+            setLiveOpportunities(scoreData.opportunities || []);
+            setNotice(
+              `Saved profile details for ${data.profile.personal.fullName || "you"} and re-scored ${scoreData.opportunities?.length || 0} opportunities (${scoreData.modelUsed}).`
+            );
+            return { data, scoreData };
+          }
         );
       } else {
+        await saveProfile();
         setNotice("Saved profile details.");
       }
     } catch (err) {
@@ -267,12 +340,27 @@ export default function ProfilePage() {
   async function handleQuickPrepare(opp: Opportunity) {
     setBusy(`prep_${opp.id}`);
     try {
-      const res = await fetch("/api/agent/prepare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: opp.id }),
-      });
-      if (res.ok) router.push("/applications");
+      await runWithAgent(
+        {
+          agentName: "Application Preparation Agent",
+          runningDetail: `Drafting custom cover letter & form answers for "${opp.title}"...`,
+          completedDetail: `Prepared tailored application pack for "${opp.title}". Ready for your review.`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/agent/prepare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ opportunityId: opp.id }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Preparation failed");
+          return data;
+        }
+      );
+      router.push("/applications");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Preparation failed");
     } finally {
       setBusy(null);
     }

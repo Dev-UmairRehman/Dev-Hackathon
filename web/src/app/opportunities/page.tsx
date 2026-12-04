@@ -24,10 +24,12 @@ import {
   useExtensionInfo,
 } from "@/components/ExtensionInstallModal";
 import { SpeakButton } from "@/components/SpeakButton";
+import { useAgentActivity } from "@/components/AgentActivityContext";
 import type { Opportunity } from "@/lib/types";
 
 export default function OpportunitiesPage() {
   const router = useRouter();
+  const { runWithAgent, startAgent, completeAgent } = useAgentActivity();
   const extInfo = useExtensionInfo();
   const extConnected = useExtensionConnected();
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -67,17 +69,31 @@ export default function OpportunitiesPage() {
     setBusy("discover");
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/agent/discover", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ missionPrompt, count: 4 }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setOpportunities(data.opportunities || []);
-      if (data.discovered?.[0]) setSelectedId(data.discovered[0].id);
-      setStatusMsg(
-        `Matched ${data.discovered?.length || 0} live opportunities from ${data.liveSourceCount || 0} openings (${data.modelUsed}).`
+      await runWithAgent(
+        {
+          agentName: "Opportunity Discovery Agent",
+          runningDetail: missionPrompt.trim()
+            ? `Searching live openings matching "${missionPrompt.trim()}"...`
+            : "Scanning live openings and scoring matches against your Profile...",
+          completedDetail: (data) =>
+            `Matched ${data.discovered?.length || 0} live opportunities from ${data.liveSourceCount || 0} openings (${data.modelUsed}).`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/agent/discover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ missionPrompt, count: 4 }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Discovery failed");
+          setOpportunities(data.opportunities || []);
+          if (data.discovered?.[0]) setSelectedId(data.discovered[0].id);
+          setStatusMsg(
+            `Matched ${data.discovered?.length || 0} live opportunities from ${data.liveSourceCount || 0} openings (${data.modelUsed}).`
+          );
+          return data;
+        }
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Discovery failed");
@@ -91,6 +107,16 @@ export default function OpportunitiesPage() {
     setBusy(endpoint);
     setStatusMsg(null);
     setBlockedPrompt(null);
+    const agentName =
+      endpoint === "apply-link"
+        ? "Eligibility & Application Preparation Agents"
+        : "Eligibility Intelligence Agent";
+    const aid = startAgent(
+      agentName,
+      endpoint === "apply-link"
+        ? "Analyzing opportunity fit and preparing custom cover letter, tailored CV & answers..."
+        : "Inspecting URL / text / screenshot and scoring eligibility against your Profile..."
+    );
     try {
       const res = await fetch(`/api/agent/${endpoint}`, {
         method: "POST",
@@ -105,6 +131,13 @@ export default function OpportunitiesPage() {
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 422 || data.blocked) {
+          completeAgent(
+            aid,
+            agentName,
+            "Direct access restricted — ready to analyze & fill in your Chrome Extension tab.",
+            "done",
+            4500
+          );
           setBlockedPrompt({
             url: urlInput.trim(),
             domain: data.capability?.domain,
@@ -113,21 +146,39 @@ export default function OpportunitiesPage() {
               "This website cannot be scraped automatically. Use the AutoApply AI Chrome Extension inside your open tab.",
           });
         } else {
-          setStatusMsg(data.error || "Could not fetch URL automatically.");
+          const msg = data.error || "Could not fetch URL automatically.";
+          completeAgent(aid, agentName, msg, "error", 5000);
+          setStatusMsg(msg);
         }
         return;
       }
       setOpportunities((prev) => [data.opportunity, ...prev]);
       setSelectedId(data.opportunity.id);
       if (endpoint === "apply-link" && data.application?.id) {
+        completeAgent(
+          aid,
+          agentName,
+          `Prepared full application pack for "${data.opportunity.title}" (${data.opportunity.matchScore}% match).`,
+          "done",
+          4500
+        );
         router.push(`/applications?selected=${encodeURIComponent(data.application.id)}`);
         return;
       }
+      completeAgent(
+        aid,
+        agentName,
+        `Scored "${data.opportunity.title}" at ${data.opportunity.matchScore}% eligibility (${data.modelUsed}).`,
+        "done",
+        4500
+      );
       setStatusMsg(
         `Scored "${data.opportunity.title}" at ${data.opportunity.matchScore}% (${data.modelUsed}).`
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Analysis failed");
+      const msg = err instanceof Error ? err.message : "Analysis failed";
+      completeAgent(aid, agentName, msg, "error", 5000);
+      setStatusMsg(msg);
     } finally {
       setBusy(null);
     }
@@ -137,13 +188,24 @@ export default function OpportunitiesPage() {
     setBusy(`prep_${opp.id}`);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/agent/prepare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: opp.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await runWithAgent(
+        {
+          agentName: "Application Preparation & Tailored CV Agents",
+          runningDetail: `Drafting cover letter, tailored CV, and Q&A for "${opp.title}"...`,
+          completedDetail: `Application pack ready for review: "${opp.title}".`,
+          autoHideMs: 4500,
+        },
+        async () => {
+          const res = await fetch("/api/agent/prepare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ opportunityId: opp.id }),
+          });
+          const payload = await res.json();
+          if (!res.ok) throw new Error(payload.error || "Preparation failed");
+          return payload;
+        }
+      );
       const nextUrl = data.application?.id
         ? `/applications?selected=${encodeURIComponent(data.application.id)}`
         : "/applications";
@@ -218,13 +280,25 @@ export default function OpportunitiesPage() {
                 setBusy("rescore");
                 setStatusMsg(null);
                 try {
-                  const res = await fetch("/api/agent/rescore", { method: "POST" });
-                  const data = await res.json();
-                  if (!res.ok) throw new Error(data.error);
-                  setOpportunities(data.opportunities || []);
-                  if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
-                  setStatusMsg(
-                    `Scored ${data.opportunities?.length || 0} opportunities against your profile (${data.modelUsed}).`
+                  await runWithAgent(
+                    {
+                      agentName: "Batch Re-Scoring Agent",
+                      runningDetail: "Re-scoring all opportunities against your latest Profile...",
+                      completedDetail: (data) =>
+                        `Re-scored ${data.opportunities?.length || 0} opportunities (${data.modelUsed}).`,
+                      autoHideMs: 4500,
+                    },
+                    async () => {
+                      const res = await fetch("/api/agent/rescore", { method: "POST" });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || "Re-score failed");
+                      setOpportunities(data.opportunities || []);
+                      if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
+                      setStatusMsg(
+                        `Scored ${data.opportunities?.length || 0} opportunities against your profile (${data.modelUsed}).`
+                      );
+                      return data;
+                    }
                   );
                 } catch (err) {
                   setStatusMsg(err instanceof Error ? err.message : "Re-score failed");

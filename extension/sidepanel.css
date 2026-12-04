@@ -189,6 +189,110 @@ textarea:focus {
   display: none;
 }
 
+.agent-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  border: 1px solid #d2cbba;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(20, 49, 42, 0.08);
+}
+
+.agent-banner.is-running {
+  border-color: rgba(200, 169, 107, 0.75);
+  background: #fdfaf2;
+}
+
+.agent-banner.is-done {
+  border-color: rgba(49, 92, 76, 0.45);
+  background: #f2f7f4;
+}
+
+.agent-banner.is-error {
+  border-color: #eccbc6;
+  background: #fdf4f3;
+}
+
+.agent-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #c8a96b;
+  flex-shrink: 0;
+}
+
+.agent-banner.is-running .agent-dot {
+  background: #c8a96b;
+  animation: agentPulse 1.2s ease-in-out infinite;
+}
+
+.agent-banner.is-done .agent-dot {
+  background: #315c4c;
+}
+
+.agent-banner.is-error .agent-dot {
+  background: #9f3a2f;
+}
+
+.agent-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #315c4c;
+}
+
+.agent-banner.is-running .agent-badge {
+  color: #8a6b2e;
+}
+
+.agent-banner.is-error .agent-badge {
+  color: #9f3a2f;
+}
+
+.agent-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #6f7a74;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.agent-name {
+  font-weight: 700;
+  font-size: 12px;
+  color: #171717;
+}
+
+.agent-detail {
+  font-size: 11px;
+  color: #47504b;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+@keyframes agentPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
 .summary-top {
   display: flex;
   justify-content: space-between;
