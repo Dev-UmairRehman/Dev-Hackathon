@@ -17,25 +17,25 @@ const fieldsContainer = document.getElementById("fieldsContainer");
 const footerBar = document.getElementById("footerBar");
 const connBadge = document.getElementById("connBadge");
 
-chrome.storage.local.get(["applyosBackendUrl", "applyosWorkspaceKey"], (res) => {
-  if (res.applyosBackendUrl) {
-    backendInput.value = res.applyosBackendUrl;
+chrome.storage.local.get(["autoapplyBackendUrl", "autoapplyWorkspaceKey"], (res) => {
+  if (res.autoapplyBackendUrl) {
+    backendInput.value = res.autoapplyBackendUrl;
   }
-  if (res.applyosWorkspaceKey && workspaceInput) {
-    workspaceInput.value = res.applyosWorkspaceKey;
+  if (res.autoapplyWorkspaceKey && workspaceInput) {
+    workspaceInput.value = res.autoapplyWorkspaceKey;
   }
-  if (res.applyosBackendUrl && res.applyosWorkspaceKey) {
+  if (res.autoapplyBackendUrl && res.autoapplyWorkspaceKey) {
     connBadge.textContent = "Auto-Paired";
   }
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
-  if (changes.applyosBackendUrl?.newValue) {
-    backendInput.value = changes.applyosBackendUrl.newValue;
+  if (changes.autoapplyBackendUrl?.newValue) {
+    backendInput.value = changes.autoapplyBackendUrl.newValue;
   }
-  if (changes.applyosWorkspaceKey?.newValue && workspaceInput) {
-    workspaceInput.value = changes.applyosWorkspaceKey.newValue;
+  if (changes.autoapplyWorkspaceKey?.newValue && workspaceInput) {
+    workspaceInput.value = changes.autoapplyWorkspaceKey.newValue;
   }
   connBadge.textContent = "Auto-Paired";
 });
@@ -44,7 +44,7 @@ saveBackendBtn.addEventListener("click", () => {
   const url = backendInput.value.trim().replace(/\/$/, "");
   const ws = workspaceInput ? workspaceInput.value.trim() : "";
   backendInput.value = url;
-  chrome.storage.local.set({ applyosBackendUrl: url, applyosWorkspaceKey: ws }, () => {
+  chrome.storage.local.set({ autoapplyBackendUrl: url, autoapplyWorkspaceKey: ws }, () => {
     showStatus(`Settings saved (${url}${ws ? " · synced workspace" : ""}).`);
   });
 });
@@ -52,7 +52,7 @@ saveBackendBtn.addEventListener("click", () => {
 function apiHeaders() {
   const headers = { "Content-Type": "application/json" };
   const ws = workspaceInput ? workspaceInput.value.trim() : "";
-  if (ws) headers["X-ApplyOS-Workspace"] = ws;
+  if (ws) headers["X-AutoApply-Workspace"] = ws;
   return headers;
 }
 
@@ -91,12 +91,12 @@ async function inspectAllFrames(tabId) {
   try {
     frameResults = await chrome.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => (window.__applyosCopilot ? window.__applyosCopilot.extractFormSchema() : null),
+      func: () => (window.__autoapplyCopilot ? window.__autoapplyCopilot.extractFormSchema() : null),
     });
   } catch {
     frameResults = await chrome.scripting.executeScript({
       target: { tabId },
-      func: () => (window.__applyosCopilot ? window.__applyosCopilot.extractFormSchema() : null),
+      func: () => (window.__autoapplyCopilot ? window.__autoapplyCopilot.extractFormSchema() : null),
     });
   }
 
@@ -401,7 +401,7 @@ function renderMappings(mappings) {
         chrome.scripting
           .executeScript({
             target: { tabId: currentTabId, frameIds: [frameId] },
-            func: (fid) => window.__applyosCopilot && window.__applyosCopilot.focusField(fid),
+            func: (fid) => window.__autoapplyCopilot && window.__autoapplyCopilot.focusField(fid),
             args: [localId],
           })
           .catch(() => {});
@@ -467,8 +467,8 @@ fillBtn.addEventListener("click", async () => {
       const execRes = await chrome.scripting.executeScript({
         target: { tabId: currentTabId, frameIds: [frameId] },
         func: (items) =>
-          window.__applyosCopilot
-            ? window.__applyosCopilot.applyMappings(items)
+          window.__autoapplyCopilot
+            ? window.__autoapplyCopilot.applyMappings(items)
             : { filledCount: 0, verifiedCount: 0, skipped: [] },
         args: [frameMappings],
       });

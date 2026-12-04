@@ -94,7 +94,7 @@
     let loginRequired = false;
     let captchaDetected = Boolean(
       querySelectorAllDeep(
-        'iframe[src*="recaptcha"], iframe[src*="turnstile"], iframe[src*="hcaptcha"], iframe[src*="arkose"], iframe[src*="funcaptcha"], [data-sitekey], [data-applyos-captcha="true"]'
+        'iframe[src*="recaptcha"], iframe[src*="turnstile"], iframe[src*="hcaptcha"], iframe[src*="arkose"], iframe[src*="funcaptcha"], [data-sitekey], [data-autoapply-captcha="true"]'
       ).length
     );
 
@@ -131,7 +131,7 @@
       }
 
       const isCaptchaField =
-        el.getAttribute("data-applyos-captcha") === "true" ||
+        el.getAttribute("data-autoapply-captcha") === "true" ||
         /captcha|human.?check|turnstile/i.test(metaHint);
 
       if (isCaptchaField) {
@@ -150,8 +150,8 @@
 
         const options = groupEls.map((r, rIdx) => {
           const rLabel = findLabelText(r) || r.value || `Option ${rIdx + 1}`;
-          r.setAttribute("data-applyos-radio-group", groupKey);
-          r.setAttribute("data-applyos-radio-label", rLabel);
+          r.setAttribute("data-autoapply-radio-group", groupKey);
+          r.setAttribute("data-autoapply-radio-label", rLabel);
           return rLabel;
         });
 
@@ -180,9 +180,9 @@
         return;
       }
 
-      const applyosId = el.getAttribute("data-applyos-id") || `applyos_field_${index}`;
-      el.setAttribute("data-applyos-id", applyosId);
-      elRegistry.set(applyosId, el);
+      const fieldId = el.getAttribute("data-autoapply-id") || `autoapply_field_${index}`;
+      el.setAttribute("data-autoapply-id", fieldId);
+      elRegistry.set(fieldId, el);
 
       const options =
         tag === "select"
@@ -192,7 +192,7 @@
           : undefined;
 
       fields.push({
-        id: applyosId,
+        id: fieldId,
         name: el.name || "",
         label: findLabelText(el),
         placeholder: el.placeholder || "",
@@ -208,8 +208,8 @@
     // ARIA radiogroups (Google Forms, Workday, React SPAs)
     querySelectorAllDeep('[role="radiogroup"]').forEach((rg, idx) => {
       if (!isVisible(rg) || rg.querySelector('input[type="radio"]')) return;
-      const ariaId = `applyos_aria_rg_${idx}`;
-      rg.setAttribute("data-applyos-id", ariaId);
+      const ariaId = `autoapply_aria_rg_${idx}`;
+      rg.setAttribute("data-autoapply-id", ariaId);
       elRegistry.set(ariaId, rg);
 
       const radioItems = Array.from(rg.querySelectorAll('[role="radio"]'));
@@ -236,9 +236,9 @@
     querySelectorAllDeep('button[aria-haspopup="listbox"], [role="combobox"]').forEach((cb, idx) => {
       if (!isVisible(cb)) return;
       const tag = cb.tagName.toLowerCase();
-      if (tag === "input" && cb.getAttribute("data-applyos-id")) return;
-      const cbId = `applyos_combo_${idx}`;
-      cb.setAttribute("data-applyos-id", cbId);
+      if (tag === "input" && cb.getAttribute("data-autoapply-id")) return;
+      const cbId = `autoapply_combo_${idx}`;
+      cb.setAttribute("data-autoapply-id", cbId);
       elRegistry.set(cbId, cb);
 
       fields.push({
@@ -258,8 +258,8 @@
     // Contenteditable textboxes
     querySelectorAllDeep('[role="textbox"][contenteditable="true"]').forEach((tb, idx) => {
       if (!isVisible(tb)) return;
-      const ariaId = `applyos_aria_tb_${idx}`;
-      tb.setAttribute("data-applyos-id", ariaId);
+      const ariaId = `autoapply_aria_tb_${idx}`;
+      tb.setAttribute("data-autoapply-id", ariaId);
       elRegistry.set(ariaId, tb);
 
       fields.push({
@@ -340,7 +340,7 @@
   function resolveElement(id) {
     const cached = elRegistry.get(id);
     if (cached) return cached;
-    const found = querySelectorAllDeep(`[data-applyos-id="${CSS.escape(id)}"]`);
+    const found = querySelectorAllDeep(`[data-autoapply-id="${CSS.escape(id)}"]`);
     return found[0] || null;
   }
 
@@ -388,9 +388,9 @@
         const groupName = item.id.slice("radio_".length);
         const radios = Array.isArray(targetEl)
           ? targetEl
-          : querySelectorAllDeep(`[data-applyos-radio-group="${CSS.escape(groupName)}"]`);
+          : querySelectorAllDeep(`[data-autoapply-radio-group="${CSS.escape(groupName)}"]`);
         const match = radios.find((r) => {
-          const lbl = (r.getAttribute("data-applyos-radio-label") || r.value || "").toLowerCase();
+          const lbl = (r.getAttribute("data-autoapply-radio-label") || r.value || "").toLowerCase();
           return lbl === item.value.toLowerCase() || lbl.includes(item.value.toLowerCase());
         });
         if (match) {
@@ -510,7 +510,7 @@
       }
     }
 
-    const captchaEl = querySelectorAllDeep('[data-applyos-captcha="true"]')[0];
+    const captchaEl = querySelectorAllDeep('[data-autoapply-captcha="true"]')[0];
     if (captchaEl) {
       captchaEl.style.outline = "2px solid #f59e0b";
     }
@@ -524,25 +524,25 @@
     if (!el) return false;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.focus?.();
-    el.style.outline = "3px solid #38bdf8";
+    el.style.outline = "3px solid #315c4c";
     el.style.outlineOffset = "3px";
     return true;
   }
 
-  window.__applyosCopilot = {
+  window.__autoapplyCopilot = {
     extractFormSchema,
     applyMappings,
     focusField,
   };
 
-  if (!window.__applyosListenerBound) {
-    window.__applyosListenerBound = true;
+  if (!window.__autoapplyListenerBound) {
+    window.__autoapplyListenerBound = true;
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (message?.type === "APPLYOS_INSPECT") {
+      if (message?.type === "AUTOAPPLY_INSPECT") {
         sendResponse({ ok: true, payload: extractFormSchema() });
         return true;
       }
-      if (message?.type === "APPLYOS_FILL") {
+      if (message?.type === "AUTOAPPLY_FILL") {
         Promise.resolve(applyMappings(message.mappings || [])).then((result) =>
           sendResponse({ ok: true, result })
         );

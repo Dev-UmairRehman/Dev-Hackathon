@@ -1,5 +1,5 @@
 (function () {
-  if (!document.querySelector('meta[name="applyos-app"]')) return;
+  if (!document.querySelector('meta[name="autoapply-app"]')) return;
 
   async function pairWorkspace() {
     try {
@@ -8,13 +8,13 @@
       const info = await res.json();
       chrome.runtime.sendMessage(
         {
-          type: "APPLYOS_PAIR_SESSION",
+          type: "AUTOAPPLY_PAIR_SESSION",
           backendUrl: window.location.origin,
           workspaceId: info.workspaceId || "",
         },
         () => {
-          document.documentElement.dataset.applyosExt = "connected";
-          window.dispatchEvent(new CustomEvent("applyos-ext-connected"));
+          document.documentElement.dataset.autoapplyExt = "connected";
+          window.dispatchEvent(new CustomEvent("autoapply-ext-connected"));
         }
       );
     } catch {
@@ -26,7 +26,7 @@
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || !event.data) return;
-    if (event.data.type === "APPLYOS_PING_EXTENSION") {
+    if (event.data.type === "AUTOAPPLY_PING_EXTENSION") {
       pairWorkspace();
     }
   });

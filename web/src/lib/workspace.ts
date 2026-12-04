@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 
 const SAFE_WS = /^[a-zA-Z0-9-]{3,64}$/;
 
-export const WORKSPACE_COOKIE_NAME = "applyos_ws";
+export const WORKSPACE_COOKIE_NAME = "autoapply_ws";
 
 export function normalizeWorkspaceId(raw?: string | null): string | null {
   if (!raw) return null;
@@ -17,7 +17,7 @@ export async function getActiveWorkspaceId(explicitWs?: string): Promise<string>
   try {
     const h = await headers();
     const fromHeader = normalizeWorkspaceId(
-      h.get("x-applyos-workspace") || h.get("x-applyos-ws")
+      h.get("x-autoapply-workspace") || h.get("x-autoapply-ws")
     );
     if (fromHeader) return fromHeader;
 

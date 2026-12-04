@@ -211,7 +211,7 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
       redirect: "follow",
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; AutoApply-AI-Opportunity-Analyzer/1.0; +https://applyos-agent.vercel.app)",
+          "Mozilla/5.0 (compatible; AutoApply-AI-Opportunity-Analyzer/1.0; +https://autoapply-ai-agent.vercel.app)",
         Accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
       },
     });

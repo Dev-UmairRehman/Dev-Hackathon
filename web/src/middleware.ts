@@ -3,7 +3,7 @@ import { WORKSPACE_COOKIE_NAME, normalizeWorkspaceId } from "@/lib/workspace";
 
 export function middleware(req: NextRequest) {
   const headerWs = normalizeWorkspaceId(
-    req.headers.get("x-applyos-workspace") || req.headers.get("x-applyos-ws")
+    req.headers.get("x-autoapply-workspace") || req.headers.get("x-autoapply-ws")
   );
   const cookieWs = normalizeWorkspaceId(req.cookies.get(WORKSPACE_COOKIE_NAME)?.value);
   const existing = headerWs || cookieWs;
@@ -11,7 +11,7 @@ export function middleware(req: NextRequest) {
     existing || `ws-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 
   const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-applyos-ws", ws);
+  requestHeaders.set("x-autoapply-ws", ws);
 
   const res = NextResponse.next({
     request: { headers: requestHeaders },

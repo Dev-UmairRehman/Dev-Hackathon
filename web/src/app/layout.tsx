@@ -29,7 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${instrumentSans.variable} ${geistMono.variable}`}>
       <head>
-        <meta name="applyos-app" content="1" />
+        <meta name="autoapply-app" content="1" />
       </head>
       <body className="min-h-screen bg-[#f7f5f0] text-[#171717] antialiased">
         <div className="min-h-screen flex flex-col lg:flex-row">

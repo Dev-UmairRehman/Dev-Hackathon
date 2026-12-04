@@ -37,14 +37,14 @@ export function useExtensionConnected() {
 
   useEffect(() => {
     const check = () => {
-      if (document.documentElement.dataset.applyosExt === "connected") {
+      if (document.documentElement.dataset.autoapplyExt === "connected") {
         setConnected(true);
       }
     };
     check();
-    window.addEventListener("applyos-ext-connected", check);
-    window.postMessage({ type: "APPLYOS_PING_EXTENSION" }, "*");
-    return () => window.removeEventListener("applyos-ext-connected", check);
+    window.addEventListener("autoapply-ext-connected", check);
+    window.postMessage({ type: "AUTOAPPLY_PING_EXTENSION" }, "*");
+    return () => window.removeEventListener("autoapply-ext-connected", check);
   }, []);
 
   return connected;

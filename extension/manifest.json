@@ -26,7 +26,7 @@
         "https://*.vercel.app/*",
         "https://*.run.app/*"
       ],
-      "js": ["applyos-bridge.js"],
+      "js": ["autoapply-bridge.js"],
       "run_at": "document_idle"
     }
   ],

@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,PATCH,DELETE,OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, X-ApplyOS-Client, X-ApplyOS-Workspace" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, X-AutoApply-Client, X-AutoApply-Workspace" },
         ],
       },
     ];

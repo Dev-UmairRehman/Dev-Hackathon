@@ -15,7 +15,7 @@ import { getActiveWorkspaceId } from "./workspace";
 export type DatabaseBackend = "supabase-postgres" | "supabase-rest" | "sqlite";
 
 const DB_PATH =
-  process.env.APPLYOS_DB_PATH || path.join(process.cwd(), "data", "applyos.db");
+  process.env.AUTOAPPLY_DB_PATH || path.join(process.cwd(), "data", "autoapply.db");
 
 let sqliteInstance: DatabaseSync | null = null;
 let pgPool: Pool | null = null;

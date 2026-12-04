@@ -3,7 +3,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   }
 
-  // Auto-pair any already-open ApplyOS tabs immediately after install/reload
+  // Auto-pair any already-open AutoApply AI tabs immediately after install/reload
   try {
     const tabs = await chrome.tabs.query({
       url: ["http://localhost:3000/*", "https://*.vercel.app/*", "https://*.run.app/*"],
@@ -11,7 +11,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     for (const tab of tabs) {
       if (tab.id) {
         chrome.scripting
-          .executeScript({ target: { tabId: tab.id }, files: ["applyos-bridge.js"] })
+          .executeScript({ target: { tabId: tab.id }, files: ["autoapply-bridge.js"] })
           .catch(() => {});
       }
     }
@@ -21,12 +21,12 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type === "APPLYOS_PAIR_SESSION") {
+  if (message?.type === "AUTOAPPLY_PAIR_SESSION") {
     const backendUrl = String(message.backendUrl || "").trim().replace(/\/$/, "");
     const workspaceId = String(message.workspaceId || "").trim();
     const payload = {};
-    if (backendUrl) payload.applyosBackendUrl = backendUrl;
-    if (workspaceId && workspaceId !== "default") payload.applyosWorkspaceKey = workspaceId;
+    if (backendUrl) payload.autoapplyBackendUrl = backendUrl;
+    if (workspaceId && workspaceId !== "default") payload.autoapplyWorkspaceKey = workspaceId;
 
     chrome.storage.local.set(payload, () => {
       sendResponse({ ok: true });
