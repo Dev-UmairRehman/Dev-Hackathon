@@ -46,8 +46,12 @@ export async function POST(req: NextRequest) {
       Math.min(6, Math.max(2, body.count || 4))
     );
 
+    const existingByUrl = new Map((await listOpportunities()).map((opp) => [opp.url, opp]));
     for (const opp of result.opportunities) {
+      const existing = existingByUrl.get(opp.url);
+      if (existing) opp.id = existing.id;
       await saveOpportunity(opp);
+      existingByUrl.set(opp.url, opp);
     }
 
     await logAgentStep({

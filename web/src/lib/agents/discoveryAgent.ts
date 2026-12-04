@@ -93,7 +93,7 @@ async function fetchRemotiveJobs(queryHint: string): Promise<LiveListing[]> {
         salary: j.salary || "Not specified",
         url: j.url,
         domain: "remotive.com",
-        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 600),
+        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 24000),
       };
     });
   } catch {
@@ -138,7 +138,7 @@ async function fetchArbeitnowJobs(queryHint: string): Promise<LiveListing[]> {
         salary: "Listed on posting",
         url: j.url,
         domain: "arbeitnow.com",
-        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 600),
+        summary: $.text().replace(/\s+/g, " ").trim().slice(0, 24000),
       };
     });
   } catch {
@@ -280,8 +280,14 @@ ${JSON.stringify(liveListings)}`,
     });
 
     const urlMap = new Map(liveListings.map((j) => [j.url, j]));
+    const seenUrls = new Set<string>();
 
     const opportunities: Opportunity[] = (data.opportunities || [])
+      .filter((opp) => {
+        if (!urlMap.has(opp.url) || seenUrls.has(opp.url)) return false;
+        seenUrls.add(opp.url);
+        return true;
+      })
       .slice(0, requestedCount)
       .map((opp, idx) => {
         const liveSource = urlMap.get(opp.url);
@@ -292,6 +298,9 @@ ${JSON.stringify(liveListings)}`,
           organization: liveSource?.organization || opp.organization,
           url: liveSource?.url || opp.url,
           domain: liveSource?.domain || opp.domain,
+          description: liveSource?.summary || opp.description,
+          location: liveSource?.location || opp.location,
+          compensationOrFunding: liveSource?.salary || opp.compensationOrFunding,
           type: (["job", "scholarship", "internship", "grant", "fellowship", "admission"].includes(opp.type)
             ? opp.type
             : "job") as Opportunity["type"],
@@ -314,6 +323,9 @@ ${JSON.stringify(liveListings)}`,
         };
       });
 
+    if (opportunities.length === 0) {
+      return fallbackRankListings(liveListings, profile, missionPrompt, requestedCount, "validated-fallback-matcher");
+    }
     return {
       opportunities,
       liveSourceCount: liveListings.length,

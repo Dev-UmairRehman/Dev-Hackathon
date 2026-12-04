@@ -201,6 +201,11 @@ export default function ApplicationsPage() {
                 </button>
               </div>
 
+              {selected.notes && (
+                <div role="note" className="rounded-xl border border-[#c8a96b] bg-[#f9f2e4] p-3 text-xs text-[#6b4e1e]">
+                  {selected.notes}
+                </div>
+              )}
               {selected.missingRequiredUploads && selected.missingRequiredUploads.length > 0 && (
                 <div className="rounded-xl bg-[#fdf4f3] border border-[#eccbc6] p-4 space-y-2 text-xs text-[#8d3329]">
                   <div className="font-semibold flex items-center gap-2 text-[#6e241c]">

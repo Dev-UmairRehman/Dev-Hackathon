@@ -223,6 +223,16 @@ export async function prepareAndTailorForOpportunity(
 }> {
   const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
 
+  if (!profile.personal.fullName.trim() || !profile.personal.email.trim() ||
+      (profile.skills.length === 0 && profile.experience.length === 0 && profile.education.length === 0)) {
+    throw new Error("Complete your Profile with your name, email and relevant skills, education or experience before preparing an application.");
+  }
+
+  const refreshed = await safeFetchPublicOpportunity(opportunity.url);
+  if (refreshed.ok && refreshed.text) {
+    opportunity = { ...opportunity, description: refreshed.text };
+  }
+
   const prepared = await runApplicationPreparationAgent({
     opportunity,
     profile,
@@ -240,6 +250,10 @@ export async function prepareAndTailorForOpportunity(
   const savedApp = await saveApplication({
     ...prepared.application,
     tailoredCv: tailored.tailoredCv,
+    ...(/take[ -]home assignment/i.test(opportunity.description) ? {
+      status: "draft" as const,
+      notes: "Employer requires a take-home assignment. Complete and review the deliverables in the full listing before submitting. Generated documents do not complete that requirement.",
+    } : {}),
     missingRequiredUploads,
   });
 
