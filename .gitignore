@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.vercel/
+**/.vercel/
 .env
 .env.local
 **/.env
