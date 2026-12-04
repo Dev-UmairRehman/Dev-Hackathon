@@ -36,30 +36,42 @@ export default function DashboardPage() {
   useEffect(() => {
     (async () => {
       try {
-        const [profRes, docsRes, oppRes, appRes, healthRes, driveRes] = await Promise.all([
-          fetch("/api/vault/profile"),
-          fetch("/api/vault/documents"),
-          fetch("/api/agent/discover"),
-          fetch("/api/applications"),
-          fetch("/api/health"),
-          fetch("/api/google-drive/auth?status=1"),
-        ]);
-        const [profJson, docsJson, oppJson, appJson, healthJson, driveJson] = await Promise.all([
-          profRes.json(),
-          docsRes.json(),
-          oppRes.json(),
-          appRes.json(),
-          healthRes.json(),
-          driveRes.json(),
-        ]);
-        setProfile(profJson.profile);
-        setLogs(profJson.logs || []);
-        setDocs(docsJson.documents || []);
-        setOpportunities(oppJson.opportunities || []);
-        setApplications(appJson.applications || []);
-        setHealth(healthJson);
-        setDriveConnected(Boolean(driveJson.connected));
-        setDriveEmail(driveJson.userEmail || null);
+        const urls = [
+          "/api/vault/profile",
+          "/api/vault/documents",
+          "/api/agent/discover",
+          "/api/applications",
+          "/api/health",
+          "/api/google-drive/auth?status=1",
+        ];
+        const results = await Promise.allSettled(
+          urls.map(async (u) => {
+            const res = await fetch(u, { cache: "no-store" });
+            return res.ok ? res.json() : null;
+          })
+        );
+        const val = (idx: number) =>
+          results[idx]?.status === "fulfilled" ? results[idx].value : null;
+
+        const profJson = val(0);
+        const docsJson = val(1);
+        const oppJson = val(2);
+        const appJson = val(3);
+        const healthJson = val(4);
+        const driveJson = val(5);
+
+        if (profJson) {
+          setProfile(profJson.profile);
+          setLogs(profJson.logs || []);
+        }
+        if (docsJson) setDocs(docsJson.documents || []);
+        if (oppJson) setOpportunities(oppJson.opportunities || []);
+        if (appJson) setApplications(appJson.applications || []);
+        if (healthJson) setHealth(healthJson);
+        if (driveJson) {
+          setDriveConnected(Boolean(driveJson.connected));
+          setDriveEmail(driveJson.userEmail || null);
+        }
       } finally {
         setLoading(false);
       }
@@ -90,17 +102,27 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
-              health?.geminiConfigured
-                ? "bg-[#efebe1] text-[#14312a] border-[#315c4c]/30"
-                : "bg-[#f9f2e4] text-[#7c5c26] border-[#c8a96b]/50"
+              !health
+                ? "bg-[#f7f5f0] text-[#6f7a74] border-[#d2cbba]"
+                : health.geminiConfigured
+                  ? "bg-[#efebe1] text-[#14312a] border-[#315c4c]/30"
+                  : "bg-[#f9f2e4] text-[#7c5c26] border-[#c8a96b]/50"
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                health?.geminiConfigured ? "bg-[#315c4c]" : "bg-[#c8a96b]"
+                !health
+                  ? "bg-[#9aa39d]"
+                  : health.geminiConfigured
+                    ? "bg-[#315c4c]"
+                    : "bg-[#c8a96b]"
               }`}
             />
-            {health?.geminiConfigured ? "Gemini Active" : "Gemini Key Missing"}
+            {!health
+              ? "Checking Gemini..."
+              : health.geminiConfigured
+                ? "Gemini Active"
+                : "Gemini Key Missing"}
           </span>
 
           <Link

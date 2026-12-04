@@ -109,7 +109,7 @@ export default function ApplicationsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-2 space-y-3">
           {filtered.length === 0 ? (
-            <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-6 text-center text-xs text-[#6f7a74]">
+            <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-8 text-center text-xs text-[#6f7a74] min-h-[104px] flex items-center justify-center">
               No applications in this filter.
             </div>
           ) : (
@@ -488,7 +488,7 @@ export default function ApplicationsPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-8 text-center text-sm text-[#6f7a74]">
+            <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-8 text-center text-sm text-[#6f7a74] min-h-[104px] flex items-center justify-center">
               Select an application to inspect and submit.
             </div>
           )}

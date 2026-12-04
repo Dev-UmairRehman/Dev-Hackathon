@@ -313,34 +313,38 @@ export default function OpportunitiesPage() {
 
       {/* Top Forms: Live Discovery + Analyze / Apply from URL */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5 space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
-              <Compass className="h-4 w-4" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5 flex flex-col justify-between gap-3">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
+                <Compass className="h-4 w-4" />
+              </div>
+              <h2 className="text-sm font-semibold text-[#171717]">
+                Discover Live Jobs
+              </h2>
             </div>
-            <h2 className="text-sm font-semibold text-[#171717]">
-              Discover Live Jobs
-            </h2>
+            <textarea
+              rows={4}
+              placeholder="e.g. Remote Python / AI Automation developer..."
+              value={missionPrompt}
+              onChange={(e) => setMissionPrompt(e.target.value)}
+              className="w-full rounded-xl bg-[#f7f5f0] border border-[#d2cbba] px-3 py-2 text-xs text-[#171717] placeholder:text-[#9aa39d] focus:bg-white focus:border-[#315c4c] outline-none"
+            />
           </div>
-          <textarea
-            rows={2}
-            placeholder="e.g. Remote Python / AI Automation developer..."
-            value={missionPrompt}
-            onChange={(e) => setMissionPrompt(e.target.value)}
-            className="w-full rounded-xl bg-[#f7f5f0] border border-[#d2cbba] px-3 py-2 text-xs text-[#171717] placeholder:text-[#9aa39d] focus:bg-white focus:border-[#315c4c] outline-none"
-          />
-          <button
-            onClick={handleRunDiscovery}
-            disabled={busy === "discover"}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold cursor-pointer transition"
-          >
-            {busy === "discover" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Search &amp; Match
-          </button>
+          <div>
+            <button
+              onClick={handleRunDiscovery}
+              disabled={busy === "discover"}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold cursor-pointer transition"
+            >
+              {busy === "discover" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Search &amp; Match
+            </button>
+          </div>
         </div>
 
         <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5 space-y-3">

@@ -35,10 +35,18 @@ export function Sidebar() {
   return (
     <>
       <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#e4dfd3] bg-[#f7f5f0]/95 backdrop-blur">
-        <div className="p-5 border-b border-[#e4dfd3]">
+        <div className="p-5 border-b border-[#e4dfd3] flex items-center justify-between gap-2">
           <Link href="/" className="inline-block">
             <BrandLogo />
           </Link>
+          <button
+            type="button"
+            onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d2cbba] bg-white text-[11px] font-semibold text-[#171717]"
+          >
+            <Puzzle className="h-3.5 w-3.5 text-[#315c4c]" />
+            <span>{extConnected ? "Connected" : "Extension"}</span>
+          </button>
         </div>
 
         <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
