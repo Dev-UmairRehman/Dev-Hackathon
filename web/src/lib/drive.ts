@@ -1,5 +1,6 @@
 import { getOAuthToken } from "./db";
 import { extractDocxText } from "./docx";
+import { getActiveWorkspaceId } from "./workspace";
 
 export interface GoogleDriveTokenData {
   access_token: string;
@@ -23,13 +24,16 @@ export interface DriveFileSummary {
   modifiedTime?: string;
 }
 
-export async function getResolvedDriveConfig(origin?: string): Promise<{
+export async function getResolvedDriveConfig(
+  origin?: string,
+  explicitWs?: string
+): Promise<{
   clientId: string;
   clientSecret: string;
   redirectUri: string;
   source: "dashboard" | "env" | "none";
 }> {
-  const saved = await getOAuthToken<GoogleDriveAppConfig>("google_drive_config");
+  const saved = await getOAuthToken<GoogleDriveAppConfig>("google_drive_config", explicitWs);
   const fallbackRedirect = origin
     ? `${origin}/api/google-drive/callback`
     : process.env.GOOGLE_REDIRECT_URI ||
@@ -69,8 +73,9 @@ export async function isGoogleDriveConfigured(): Promise<boolean> {
   return Boolean(cfg.clientId && cfg.clientSecret);
 }
 
-export async function getGoogleOAuthUrl(origin: string): Promise<string> {
-  const cfg = await getResolvedDriveConfig(origin);
+export async function getGoogleOAuthUrl(origin: string, explicitWs?: string): Promise<string> {
+  const ws = await getActiveWorkspaceId(explicitWs);
+  const cfg = await getResolvedDriveConfig(origin, ws);
 
   const params = new URLSearchParams({
     client_id: cfg.clientId,
@@ -78,6 +83,7 @@ export async function getGoogleOAuthUrl(origin: string): Promise<string> {
     response_type: "code",
     access_type: "offline",
     prompt: "consent",
+    state: ws,
     scope: [
       "https://www.googleapis.com/auth/drive.readonly",
       "https://www.googleapis.com/auth/userinfo.email",
@@ -89,9 +95,10 @@ export async function getGoogleOAuthUrl(origin: string): Promise<string> {
 
 export async function exchangeCodeForTokens(
   code: string,
-  origin: string
+  origin: string,
+  explicitWs?: string
 ): Promise<GoogleDriveTokenData> {
-  const cfg = await getResolvedDriveConfig(origin);
+  const cfg = await getResolvedDriveConfig(origin, explicitWs);
 
   const body = new URLSearchParams({
     code,

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { getActiveWorkspaceId } from "@/lib/workspace";
 
 export async function GET(req: NextRequest) {
   const host = req.nextUrl.hostname;
@@ -27,5 +28,6 @@ export async function GET(req: NextRequest) {
     localExtensionPath: extDir,
     chromeWebStoreUrl,
     repoUrl: "https://github.com/Dev-UmairRehman/Dev-Hackathon",
+    workspaceId: await getActiveWorkspaceId(),
   });
 }

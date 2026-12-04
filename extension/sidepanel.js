@@ -3,6 +3,7 @@ let lastInspection = null;
 let lastResponse = null;
 
 const backendInput = document.getElementById("backendUrl");
+const workspaceInput = document.getElementById("workspaceKey");
 const saveBackendBtn = document.getElementById("saveBackendBtn");
 const inspectBtn = document.getElementById("inspectBtn");
 const analyzePageBtn = document.getElementById("analyzePageBtn");
@@ -16,19 +17,30 @@ const fieldsContainer = document.getElementById("fieldsContainer");
 const footerBar = document.getElementById("footerBar");
 const connBadge = document.getElementById("connBadge");
 
-chrome.storage.local.get(["applyosBackendUrl"], (res) => {
+chrome.storage.local.get(["applyosBackendUrl", "applyosWorkspaceKey"], (res) => {
   if (res.applyosBackendUrl) {
     backendInput.value = res.applyosBackendUrl;
+  }
+  if (res.applyosWorkspaceKey && workspaceInput) {
+    workspaceInput.value = res.applyosWorkspaceKey;
   }
 });
 
 saveBackendBtn.addEventListener("click", () => {
   const url = backendInput.value.trim().replace(/\/$/, "");
+  const ws = workspaceInput ? workspaceInput.value.trim() : "";
   backendInput.value = url;
-  chrome.storage.local.set({ applyosBackendUrl: url }, () => {
-    showStatus(`Backend URL saved: ${url}`);
+  chrome.storage.local.set({ applyosBackendUrl: url, applyosWorkspaceKey: ws }, () => {
+    showStatus(`Settings saved (${url}${ws ? " · synced workspace" : ""}).`);
   });
 });
+
+function apiHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const ws = workspaceInput ? workspaceInput.value.trim() : "";
+  if (ws) headers["X-ApplyOS-Workspace"] = ws;
+  return headers;
+}
 
 function showStatus(msg) {
   statusBox.textContent = msg;
@@ -79,7 +91,8 @@ inspectBtn.addEventListener("click", async () => {
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const apiRes = await fetch(`${baseUrl}/api/agent/map-form`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders(),
+      credentials: "include",
       body: JSON.stringify(lastInspection),
     });
 
@@ -153,7 +166,8 @@ async function runJobPageAnalysis(existingInspection) {
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const analyzeRes = await fetch(`${baseUrl}/api/agent/analyze`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders(),
+      credentials: "include",
       body: JSON.stringify({
         url: lastInspection.url,
         rawText: lastInspection.pageContextText,
@@ -165,7 +179,8 @@ async function runJobPageAnalysis(existingInspection) {
     const opp = analyzeData.opportunity;
     const prepRes = await fetch(`${baseUrl}/api/agent/prepare`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders(),
+      credentials: "include",
       body: JSON.stringify({ opportunity: opp }),
     });
     const prepData = await prepRes.json();
@@ -324,7 +339,8 @@ logBtn.addEventListener("click", async () => {
 
     const res = await fetch(`${baseUrl}/api/applications`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders(),
+      credentials: "include",
       body: JSON.stringify({
         title: lastResponse.opportunityTitle,
         organization: lastResponse.organizationName,

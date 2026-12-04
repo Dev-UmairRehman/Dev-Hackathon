@@ -9,6 +9,7 @@ export interface ExtensionInfo {
   localExtensionPath: string;
   chromeWebStoreUrl: string;
   repoUrl?: string;
+  workspaceId?: string;
 }
 
 export function useExtensionInfo() {
@@ -83,6 +84,7 @@ export function ExtensionInstallModal({
   const localPath = resolvedInfo?.localExtensionPath || "";
   const repoUrl =
     resolvedInfo?.repoUrl || "https://github.com/Dev-UmairRehman/Dev-Hackathon";
+  const workspaceId = resolvedInfo?.workspaceId || "";
 
   async function copyValue(key: string, value: string) {
     try {
@@ -215,6 +217,25 @@ export function ExtensionInstallModal({
                   Copy
                 </button>
               </div>
+              {workspaceId && workspaceId !== "default" && (
+                <div className="flex items-center gap-2 mt-1.5">
+                  <code className="flex-1 rounded bg-slate-900 border border-slate-800 px-2.5 py-1 text-[11px] text-sky-300">
+                    Workspace Key: {workspaceId}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => copyValue("ws", workspaceId)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-white cursor-pointer"
+                  >
+                    {copiedKey === "ws" ? (
+                      <Check className="h-3 w-3 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    Copy
+                  </button>
+                </div>
+              )}
             </li>
           </ol>
         </div>

@@ -625,7 +625,7 @@ export default function VaultPage() {
       ) : (
         <div className="space-y-3">
           <p className="text-xs text-slate-400 leading-relaxed">
-            Connect your Google Drive first so ApplyOS can access your CVs, transcripts, and documents and extract your profile.
+            Sign in with your Google account to connect your own private Google Drive and extract your documents.
           </p>
           {driveStatus.configured ? (
             <div className="space-y-2">
