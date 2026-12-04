@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #090d16;
-  --surface: #111827;
-  --surface-2: #182235;
-  --border: #26334d;
-  --text: #f3f6fc;
-  --muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-2: #10b981;
+  --bg: #ffffff;
+  --surface: #f8fafc;
+  --surface-2: #f1f5f9;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #4f46e5;
+  --accent-2: #059669;
 }
 
 html {
@@ -22,7 +22,7 @@ body {
 }
 
 *:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #4f46e5;
   outline-offset: 2px;
 }
 
@@ -31,9 +31,9 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b101b;
+  background: #f8fafc;
 }
 ::-webkit-scrollbar-thumb {
-  background: #25334d;
+  background: #cbd5e1;
   border-radius: 9999px;
 }

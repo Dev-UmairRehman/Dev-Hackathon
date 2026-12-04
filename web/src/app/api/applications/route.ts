@@ -5,7 +5,6 @@ import {
   listApplications,
   logAgentStep,
   saveApplication,
-  saveSmartMemory,
 } from "@/lib/db";
 import type { ApplicationRecord, PreparedFieldAnswer } from "@/lib/types";
 
@@ -37,6 +36,7 @@ export async function POST(req: NextRequest) {
       fieldsCompleted: body.fieldsCompleted ?? answers.length,
       unverifiedCount: body.unverifiedCount ?? 0,
       attachedDocuments: body.attachedDocuments || [],
+      missingRequiredUploads: body.missingRequiredUploads || [],
       coverLetter: body.coverLetter || "",
       answers,
       notes: body.notes || "Logged after explicit human approval.",
@@ -46,28 +46,6 @@ export async function POST(req: NextRequest) {
     };
 
     const saved = await saveApplication(app);
-
-    for (const ans of answers) {
-      if (ans.answer.length >= 40 && ans.question.length >= 8) {
-        await saveSmartMemory({
-          id: `mem_${Buffer.from(ans.question).toString("base64url").slice(0, 16)}`,
-          questionPattern:
-            ans.question
-              .toLowerCase()
-              .replace(/[^a-z0-9\s]/g, "")
-              .split(/\s+/)
-              .filter((w) => w.length > 3)
-              .slice(0, 4)
-              .join("|") || ans.question.toLowerCase(),
-          canonicalQuestion: ans.question,
-          approvedAnswer: ans.answer,
-          category: "other",
-          usageCount: 1,
-          lastUsedAt: now,
-          createdAt: now,
-        });
-      }
-    }
 
     await logAgentStep({
       agent: "Human Approval Gate",
@@ -105,31 +83,10 @@ export async function PATCH(req: NextRequest) {
     });
 
     if (nextStatus === "approved" || nextStatus === "submitted") {
-      for (const ans of updated.answers) {
-        if (ans.answer.length >= 40) {
-          await saveSmartMemory({
-            id: `mem_${Buffer.from(ans.question).toString("base64url").slice(0, 16)}`,
-            questionPattern:
-              ans.question
-                .toLowerCase()
-                .replace(/[^a-z0-9\s]/g, "")
-                .split(/\s+/)
-                .filter((w) => w.length > 3)
-                .slice(0, 4)
-                .join("|") || ans.question.toLowerCase(),
-            canonicalQuestion: ans.question,
-            approvedAnswer: ans.answer,
-            category: "other",
-            usageCount: 1,
-            lastUsedAt: now,
-            createdAt: now,
-          });
-        }
-      }
       await logAgentStep({
         agent: "Human Approval Gate",
         action: `User ${nextStatus} ${updated.title}`,
-        detail: `Synced ${updated.answers.length} approved answers to Smart Memory.`,
+        detail: `Recorded ${updated.answers.length} application answers.`,
         timestamp: now,
       });
     }

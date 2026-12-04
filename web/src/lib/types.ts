@@ -114,6 +114,7 @@ export interface Opportunity {
   recommendation: "apply_now" | "verify_gaps" | "low_fit";
   requirements: RequirementCheck[];
   requiredDocuments: string[];
+  missingRequiredUploads?: string[];
   detectedQuestions: string[];
   capabilityMode: "autofill_supported" | "human_assisted" | "copilot_only";
   capabilityNote: string;
@@ -141,6 +142,7 @@ export interface ApplicationRecord {
   fieldsCompleted: number;
   unverifiedCount: number;
   attachedDocuments: string[];
+  missingRequiredUploads?: string[];
   coverLetter: string;
   tailoredCv?: string;
   answers: PreparedFieldAnswer[];
@@ -182,6 +184,8 @@ export interface MappedFormField {
   confidence: number;
   evidenceNote: string;
   action: "fill" | "select" | "check" | "manual_upload" | "ask_user";
+  vaultDocId?: string;
+  vaultDocName?: string;
 }
 
 export interface AgentTraceStep {

@@ -6,7 +6,6 @@ import {
 import {
   getProfile,
   listDocuments,
-  listSmartMemory,
   logAgentStep,
   saveApplication,
   saveOpportunity,
@@ -16,7 +15,12 @@ import {
   normalizeOpportunityUrl,
   safeFetchPublicOpportunity,
 } from "@/lib/scraper";
-import type { ApplicationRecord, Opportunity } from "@/lib/types";
+import type {
+  ApplicationRecord,
+  Opportunity,
+  UserProfile,
+  VaultDocument,
+} from "@/lib/types";
 
 export interface AnalyzeRequestInput {
   url?: string;
@@ -40,6 +44,94 @@ export type AnalyzeOutcome =
       blocked?: boolean;
       capability?: DomainCapability;
     };
+
+function hasMatchingVaultUpload(
+  requirementLabel: string,
+  docs: VaultDocument[],
+  profile: UserProfile
+): boolean {
+  const req = requirementLabel.toLowerCase();
+
+  if (/image|photo|headshot|portrait|avatar|picture/i.test(req)) {
+    return docs.some(
+      (d) =>
+        d.mimeType.startsWith("image/") ||
+        /photo|image|headshot|portrait|avatar|pic/i.test(d.name)
+    );
+  }
+  if (/passport|national\s*id|cnic|identity/i.test(req)) {
+    return docs.some(
+      (d) =>
+        d.category === "identity" || /passport|cnic|identity|\bid\b/i.test(d.name)
+    );
+  }
+  if (/transcript|degree|diploma|marksheet/i.test(req)) {
+    return docs.some(
+      (d) =>
+        d.category === "transcript" || /transcript|degree|diploma/i.test(d.name)
+    );
+  }
+  if (/experience\s*letter|recommendation|reference/i.test(req)) {
+    return docs.some(
+      (d) =>
+        d.category === "experience_letter" ||
+        /experience|reference|recommendation/i.test(d.name)
+    );
+  }
+  if (/certificate|ielts|toefl|gre|sat|award/i.test(req)) {
+    return (
+      profile.certifications.length > 0 ||
+      docs.some(
+        (d) =>
+          d.category === "certificate" ||
+          /cert|ielts|toefl|gre|sat|award/i.test(d.name)
+      )
+    );
+  }
+  if (/resume|cv/i.test(req)) {
+    return docs.some(
+      (d) => d.category === "resume" || /cv|resume/i.test(d.name)
+    );
+  }
+  if (/cover\s*letter|statement\s*of\s*purpose|sop|essay/i.test(req)) {
+    // ApplyOS generates cover letter & statement dynamically
+    return true;
+  }
+
+  const words = req.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+  if (docs.length === 0) return false;
+  return words.some((w) => docs.some((d) => d.name.toLowerCase().includes(w)));
+}
+
+export function findMissingRequiredUploads(
+  opp: Pick<Opportunity, "requiredDocuments" | "requirements">,
+  docs: VaultDocument[],
+  profile: UserProfile
+): string[] {
+  const candidates = new Set<string>(opp.requiredDocuments || []);
+
+  for (const req of opp.requirements || []) {
+    if (
+      req.category === "document" ||
+      (req.status === "missing" &&
+        /upload|image|photo|transcript|passport|certificate|cv|resume|portfolio|id\b/i.test(
+          req.requirement
+        ))
+    ) {
+      candidates.add(req.requirement);
+    }
+  }
+
+  const missing: string[] = [];
+  for (const label of candidates) {
+    const clean = label.trim();
+    if (!clean) continue;
+    if (!hasMatchingVaultUpload(clean, docs, profile)) {
+      missing.push(clean);
+    }
+  }
+  return missing;
+}
 
 export async function analyzeAndSaveOpportunity(
   input: AnalyzeRequestInput
@@ -85,7 +177,7 @@ export async function analyzeAndSaveOpportunity(
     };
   }
 
-  const profile = await getProfile();
+  const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
   const result = await runEligibilityAnalysisAgent({
     url: targetApplyUrl || url,
     rawText: rawText || "Analyze the attached opportunity screenshot.",
@@ -94,7 +186,16 @@ export async function analyzeAndSaveOpportunity(
     profile,
   });
 
-  const saved = await saveOpportunity(result.opportunity);
+  const missingRequiredUploads = findMissingRequiredUploads(
+    result.opportunity,
+    docs,
+    profile
+  );
+
+  const saved = await saveOpportunity({
+    ...result.opportunity,
+    missingRequiredUploads,
+  });
 
   await logAgentStep({
     agent: "Eligibility Intelligence Agent",
@@ -112,21 +213,19 @@ export async function analyzeAndSaveOpportunity(
   };
 }
 
-export async function prepareAndTailorForOpportunity(opportunity: Opportunity): Promise<{
+export async function prepareAndTailorForOpportunity(
+  opportunity: Opportunity
+): Promise<{
   application: ApplicationRecord;
   mode: "gemini" | "fallback";
   modelUsed: string;
 }> {
-  const [profile, memory, docs] = await Promise.all([
-    getProfile(),
-    listSmartMemory(),
-    listDocuments(),
-  ]);
+  const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
 
   const prepared = await runApplicationPreparationAgent({
     opportunity,
     profile,
-    memory,
+    memory: [],
     availableDocNames: docs.map((d) => d.name),
   });
 
@@ -135,14 +234,17 @@ export async function prepareAndTailorForOpportunity(opportunity: Opportunity): 
     profile,
   });
 
+  const missingRequiredUploads = findMissingRequiredUploads(opportunity, docs, profile);
+
   const savedApp = await saveApplication({
     ...prepared.application,
     tailoredCv: tailored.tailoredCv,
+    missingRequiredUploads,
   });
 
   await logAgentStep({
     agent: "Application Preparation Agent",
-    action: `Prepared & tailored CV for ${savedApp.title}`,
+    action: `Prepared & tailored application for ${savedApp.title}`,
     detail: `Completed ${savedApp.fieldsCompleted}/${savedApp.fieldsTotal} answers (${prepared.modelUsed} / ${tailored.modelUsed}).`,
     timestamp: new Date().toISOString(),
   });

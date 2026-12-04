@@ -34,8 +34,8 @@ export function SpeakButton({
       onClick={toggleSpeak}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border cursor-pointer transition ${
         speaking
-          ? "bg-purple-500/20 text-purple-200 border-purple-500/40"
-          : "bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700"
+          ? "bg-violet-100 text-violet-700 border-violet-300"
+          : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
       }`}
       aria-label={speaking ? "Stop reading aloud" : label}
     >

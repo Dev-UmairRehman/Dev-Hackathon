@@ -22,6 +22,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  User,
   X,
 } from "lucide-react";
 import type { Opportunity, UserProfile, VaultDocument } from "@/lib/types";
@@ -417,10 +418,10 @@ export default function VaultPage() {
     driveFiles.length > 0 && selectedDriveIds.length === driveFiles.length;
 
   const driveCard = (
-    <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
+    <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-          <Cloud className="h-4 w-4 text-sky-400" />
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <Cloud className="h-4 w-4 text-indigo-600" />
           Google Drive Vault Sync
         </h2>
         <div className="flex items-center gap-1.5">
@@ -429,7 +430,7 @@ export default function VaultPage() {
               type="button"
               onClick={loadDriveFilesList}
               disabled={driveFilesLoading}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition"
               title="Refresh Google Drive files"
             >
               <RefreshCw
@@ -440,18 +441,18 @@ export default function VaultPage() {
           <button
             type="button"
             onClick={() => setShowDriveSetup((v) => !v)}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition"
             title="Configure Google Drive OAuth Client ID & Secret"
           >
             <Settings2 className="h-3.5 w-3.5" />
           </button>
           <span
-            className={`text-[11px] px-2 py-0.5 rounded-full border ${
+            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
               driveStatus.connected
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                 : driveStatus.configured
-                  ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
+                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                  : "bg-slate-100 text-slate-600 border-slate-200"
             }`}
           >
             {driveStatus.connected
@@ -466,9 +467,9 @@ export default function VaultPage() {
       {showDriveSetup && (
         <form
           onSubmit={handleSaveDriveCredentials}
-          className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-2.5 text-xs"
+          className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 text-xs"
         >
-          <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
+          <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
             <KeyRound className="h-3.5 w-3.5" />
             <span>Google Cloud OAuth Credentials</span>
           </div>
@@ -478,7 +479,7 @@ export default function VaultPage() {
             placeholder="Google Client ID (xxx.apps.googleusercontent.com)"
             value={driveClientId}
             onChange={(e) => setDriveClientId(e.target.value)}
-            className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+            className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 outline-none"
           />
           <input
             type="password"
@@ -486,10 +487,10 @@ export default function VaultPage() {
             placeholder="Google Client Secret"
             value={driveClientSecret}
             onChange={(e) => setDriveClientSecret(e.target.value)}
-            className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-2 text-slate-100"
+            className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 outline-none"
           />
           <div>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
               <span>Authorized Redirect URI (add in Google Cloud)</span>
               <button
                 type="button"
@@ -497,7 +498,7 @@ export default function VaultPage() {
                   navigator.clipboard.writeText(driveRedirectUri);
                   setNotice("Copied Redirect URI to clipboard!");
                 }}
-                className="inline-flex items-center gap-1 text-sky-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-indigo-600 font-medium hover:underline cursor-pointer"
               >
                 <Copy className="h-3 w-3" />
                 Copy
@@ -507,14 +508,14 @@ export default function VaultPage() {
               type="text"
               value={driveRedirectUri}
               onChange={(e) => setDriveRedirectUri(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300"
+              className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-700 focus:border-indigo-500 outline-none"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={busy === "drive_cfg"}
-              className="flex-1 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
+              className="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer transition"
             >
               {busy === "drive_cfg" ? "Saving..." : "Save Credentials"}
             </button>
@@ -522,7 +523,7 @@ export default function VaultPage() {
               <button
                 type="button"
                 onClick={() => setShowDriveSetup(false)}
-                className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium cursor-pointer"
               >
                 Cancel
               </button>
@@ -533,10 +534,10 @@ export default function VaultPage() {
 
       {driveStatus.connected ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
             <span>
               Signed in as{" "}
-              <span className="text-slate-200">{driveStatus.userEmail || "Google User"}</span>. Select files to extract:
+              <span className="font-semibold text-slate-900">{driveStatus.userEmail || "Google User"}</span>. Select files to extract:
             </span>
             {driveFiles.length > 0 && (
               <button
@@ -546,7 +547,7 @@ export default function VaultPage() {
                     allDriveSelected ? [] : driveFiles.map((file) => file.id)
                   )
                 }
-                className="text-sky-400 hover:underline shrink-0 cursor-pointer"
+                className="text-indigo-600 font-medium hover:underline shrink-0 cursor-pointer"
               >
                 {allDriveSelected ? "Deselect All" : "Select All"}
               </button>
@@ -554,23 +555,23 @@ export default function VaultPage() {
           </div>
 
           {driveFilesLoading ? (
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 flex items-center justify-center gap-2 text-xs text-slate-600">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
               <span>Loading your Google Drive files...</span>
             </div>
           ) : driveFilesError ? (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200 space-y-2">
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800 space-y-2">
               <p>{driveFilesError}</p>
               <button
                 type="button"
                 onClick={loadDriveFilesList}
-                className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-medium cursor-pointer"
+                className="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium cursor-pointer"
               >
                 Retry Loading Files
               </button>
             </div>
           ) : driveFiles.length === 0 ? (
-            <p className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-400">
+            <p className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">
               No PDF, Word, Google Docs, text, or image files found in your Drive yet.
             </p>
           ) : (
@@ -580,11 +581,16 @@ export default function VaultPage() {
                 return (
                   <label
                     key={file.id}
-                    className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800 text-xs cursor-pointer"
+                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition ${
+                      checked
+                        ? "bg-indigo-50/70 border-indigo-300 text-slate-900"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
+                      className="accent-indigo-600"
                       onChange={(e) =>
                         setSelectedDriveIds((prev) =>
                           e.target.checked
@@ -593,7 +599,7 @@ export default function VaultPage() {
                         )
                       }
                     />
-                    <span className="truncate text-slate-200">{file.name}</span>
+                    <span className="truncate font-medium">{file.name}</span>
                   </label>
                 );
               })}
@@ -604,7 +610,7 @@ export default function VaultPage() {
             <button
               onClick={handleSyncDrive}
               disabled={busy === "drive_sync" || selectedDriveIds.length === 0}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm cursor-pointer transition"
             >
               {busy === "drive_sync" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -616,7 +622,7 @@ export default function VaultPage() {
             <button
               type="button"
               onClick={handleDisconnectDrive}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
+              className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer transition"
             >
               Disconnect
             </button>
@@ -624,14 +630,14 @@ export default function VaultPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Sign in with your Google account to connect your own private Google Drive and extract your documents.
           </p>
           {driveStatus.configured ? (
             <div className="space-y-2">
               <a
                 href="/api/google-drive/auth"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-200 transition"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition"
               >
                 Connect Google Drive OAuth
               </a>
@@ -640,14 +646,14 @@ export default function VaultPage() {
                 <button
                   type="button"
                   onClick={() => setShowDriveSetup(true)}
-                  className="text-sky-400 hover:underline cursor-pointer"
+                  className="text-indigo-600 font-medium hover:underline cursor-pointer"
                 >
                   Edit Credentials
                 </button>
               </div>
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               Enter your Google OAuth Client ID &amp; Secret above to connect Google Drive.
             </p>
           )}
@@ -660,7 +666,10 @@ export default function VaultPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Data Vault</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Data Vault</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Connect your Google Drive to extract verified details and documents for automatic applications.
+          </p>
         </div>
 
         {loaded && driveStatus.connected && (
@@ -669,7 +678,7 @@ export default function VaultPage() {
               <button
                 onClick={handleClearAll}
                 disabled={busy !== null}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/50 text-xs font-medium text-slate-300 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-xs font-medium text-slate-700 shadow-sm transition cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear All
@@ -679,7 +688,7 @@ export default function VaultPage() {
               <button
                 onClick={handleReExtract}
                 disabled={busy !== null}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
               >
                 {busy === "extract" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -694,14 +703,14 @@ export default function VaultPage() {
       </div>
 
       {notice && (
-        <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 px-4 py-3 text-xs text-sky-200">
+        <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-xs font-medium text-indigo-800 shadow-sm">
           {notice}
         </div>
       )}
 
       {!loaded ? (
-        <div className="max-w-xl mx-auto rounded-2xl bg-slate-900/70 border border-slate-800 p-8 flex items-center justify-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+        <div className="max-w-xl mx-auto rounded-2xl bg-white border border-slate-200 p-8 flex items-center justify-center gap-2 text-sm text-slate-600 shadow-sm">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
           <span>Checking Google Drive connection...</span>
         </div>
       ) : !driveStatus.connected ? (
@@ -710,16 +719,16 @@ export default function VaultPage() {
         <div className="max-w-2xl mx-auto space-y-5">
           {driveCard}
 
-          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl bg-white border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
             <div>
-              <div className="text-sm font-semibold text-white">Or Add Details Directly</div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Upload a local CV/transcript or open the full profile editor.
+              <div className="text-sm font-bold text-slate-900">Or Add Details Directly</div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Upload a local CV, transcript, or photo, or open the profile editor.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer">
-                <Upload className="h-3.5 w-3.5 text-emerald-400" />
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer transition">
+                <Upload className="h-3.5 w-3.5 text-emerald-600" />
                 <span>{busy === "upload" ? "Uploading..." : "Upload File"}</span>
                 <input
                   type="file"
@@ -731,7 +740,7 @@ export default function VaultPage() {
               <button
                 type="button"
                 onClick={() => setManualEditMode(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold cursor-pointer transition"
               >
                 Open Profile Editor
               </button>
@@ -745,28 +754,28 @@ export default function VaultPage() {
           {driveCard}
 
           {/* Direct File / Text Upload */}
-          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Upload className="h-4 w-4 text-emerald-400" />
+          <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3 shadow-sm">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Upload className="h-4 w-4 text-emerald-600" />
               Upload Document (PDF / DOCX / Image / Text)
             </h2>
 
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as VaultDocument["category"])}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
+              className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 outline-none"
             >
               <option value="resume">CV / Resume</option>
               <option value="transcript">Degree / Official Transcript</option>
               <option value="experience_letter">Experience Letter</option>
               <option value="certificate">Certification / Award</option>
               <option value="portfolio">Portfolio / Project Summary</option>
-              <option value="other">Other Supporting Doc</option>
+              <option value="other">Other Supporting Doc / Photo</option>
             </select>
 
-            <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 hover:border-sky-500/60 bg-slate-950/50 p-4 text-center cursor-pointer transition">
-              <Upload className="h-5 w-5 text-sky-400 mb-1" />
-              <span className="text-xs font-medium text-slate-200">
+            <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 p-4 text-center cursor-pointer transition">
+              <Upload className="h-5 w-5 text-indigo-600 mb-1" />
+              <span className="text-xs font-semibold text-slate-700">
                 {busy === "upload" ? "Gemini is parsing document..." : "Choose PDF, DOCX, PNG/JPG, or TXT"}
               </span>
               <input
@@ -777,25 +786,25 @@ export default function VaultPage() {
               />
             </label>
 
-            <div className="pt-2 border-t border-slate-800 space-y-2">
+            <div className="pt-2 border-t border-slate-100 space-y-2">
               <input
                 type="text"
                 placeholder="Document title (e.g. IELTS_Score.txt)"
                 value={pasteTitle}
                 onChange={(e) => setPasteTitle(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 outline-none"
               />
               <textarea
                 rows={3}
                 placeholder="Or paste CV / transcript / certificate text directly..."
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 outline-none"
               />
               <button
                 onClick={handleAddTextNote}
                 disabled={busy === "text" || !pasteText.trim()}
-                className="w-full py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-sky-300 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="w-full py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold disabled:opacity-50 cursor-pointer transition"
               >
                 Index Pasted Document
               </button>
@@ -803,16 +812,16 @@ export default function VaultPage() {
           </div>
 
           {/* Accessibility Voice Intake */}
-          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
+          <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Mic className="h-4 w-4 text-purple-400" />
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Mic className="h-4 w-4 text-violet-600" />
                 Voice Input (EN / اردو)
               </h2>
               <select
                 value={voiceLang}
                 onChange={(e) => setVoiceLang(e.target.value as "en-US" | "ur-PK")}
-                className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-[11px] text-slate-300"
+                className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-[11px] text-slate-700"
               >
                 <option value="en-US">English</option>
                 <option value="ur-PK">Urdu (اردو)</option>
@@ -823,15 +832,15 @@ export default function VaultPage() {
               value={voiceText}
               onChange={(e) => setVoiceText(e.target.value)}
               placeholder="Speak or type profile details..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200"
+              className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 outline-none"
             />
             <div className="flex gap-2">
               <button
                 onClick={startVoiceCapture}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition ${
                   listening
-                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                    : "bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700"
+                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                    : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
                 }`}
               >
                 {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -840,7 +849,7 @@ export default function VaultPage() {
               <button
                 onClick={handleSubmitVoiceUpdate}
                 disabled={busy === "voice" || !voiceText.trim()}
-                className="flex-1 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shadow-sm transition"
               >
                 Apply to Profile
               </button>
@@ -848,28 +857,122 @@ export default function VaultPage() {
           </div>
         </div>
 
-        {/* Right 2 Columns: Indexed Docs + Verified Structured Profile + Citations */}
+        {/* Right 2 Columns: Profile Summary + Indexed Docs + Structured Profile + Citations */}
         <div className="lg:col-span-2 space-y-6">
+          {/* Drive-Extracted Profile Summary */}
+          {profile && hasExtractedProfile && (
+            <div className="rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-emerald-50 border border-indigo-200 p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      {profile.personal.fullName || "Your Extracted Profile"}
+                    </h2>
+                    <div className="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                      {profile.personal.email && <span>{profile.personal.email}</span>}
+                      {profile.personal.phone && <span>{profile.personal.phone}</span>}
+                      {profile.personal.location && <span>{profile.personal.location}</span>}
+                    </div>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Profile Summary from Drive
+                </span>
+              </div>
+
+              {profile.personal.summary && (
+                <p className="rounded-xl bg-white/90 border border-indigo-100 p-3 text-xs text-slate-700 leading-relaxed">
+                  {profile.personal.summary}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-indigo-600">
+                    Education ({profile.education.length})
+                  </div>
+                  {profile.education.length === 0 ? (
+                    <div className="text-slate-400">No degrees extracted yet</div>
+                  ) : (
+                    profile.education.slice(0, 2).map((edu, idx) => (
+                      <div key={idx} className="text-slate-700 leading-snug">
+                        <div className="font-semibold text-slate-900 truncate">{edu.degree}</div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {edu.institution} {edu.cgpaOrGrade ? `· ${edu.cgpaOrGrade}` : ""}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-600">
+                    Experience ({profile.experience.length})
+                  </div>
+                  {profile.experience.length === 0 ? (
+                    <div className="text-slate-400">No roles extracted yet</div>
+                  ) : (
+                    profile.experience.slice(0, 2).map((exp, idx) => (
+                      <div key={idx} className="text-slate-700 leading-snug">
+                        <div className="font-semibold text-slate-900 truncate">{exp.role}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{exp.organization}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-violet-600">
+                    Skills ({profile.skills.length})
+                  </div>
+                  {profile.skills.length === 0 ? (
+                    <div className="text-slate-400">No skills extracted yet</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {profile.skills.slice(0, 6).map((skill) => (
+                        <span
+                          key={skill}
+                          className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-medium"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                      {profile.skills.length > 6 && (
+                        <span className="text-[11px] text-slate-500 self-center">
+                          +{profile.skills.length - 6} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Indexed Vault Docs */}
-          <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5">
-            <h2 className="text-sm font-semibold text-white mb-3">
+          <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
+            <h2 className="text-sm font-bold text-slate-900 mb-3">
               Indexed Vault Documents ({documents.length})
             </h2>
             {documents.length === 0 ? (
-              <p className="text-xs text-slate-400">No documents in Vault yet.</p>
+              <p className="text-xs text-slate-500">No documents in Vault yet.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start justify-between gap-2"
+                    className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
-                        <FileText className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 truncate">
+                        <FileText className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                         <span className="truncate">{doc.name}</span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
+                      <div className="text-[11px] text-slate-500 mt-1">
                         {doc.category} · {doc.source} · {Math.max(1, Math.round(doc.sizeBytes / 1024))} KB
                       </div>
                     </div>
@@ -880,7 +983,7 @@ export default function VaultPage() {
                         });
                         refreshAll();
                       }}
-                      className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
+                      className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer transition"
                       title="Delete document"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -893,14 +996,14 @@ export default function VaultPage() {
 
           {/* Structured Identity Profile */}
           {profile && (
-            <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-5">
+            <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     Real-Time Identity Profile Editor
                   </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     Edit any detail directly or upload documents, then click Save &amp; Show Live Results.
                   </p>
                 </div>
@@ -908,14 +1011,14 @@ export default function VaultPage() {
                   <button
                     onClick={() => handleSavePreferences(false)}
                     disabled={busy !== null}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium cursor-pointer transition"
                   >
                     Save Only
                   </button>
                   <button
                     onClick={() => handleSavePreferences(true)}
                     disabled={busy !== null}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm cursor-pointer transition"
                   >
                     {busy === "save_rescore" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -929,7 +1032,7 @@ export default function VaultPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="text-slate-400 block mb-1">Full Name *</label>
+                  <label className="text-slate-600 font-medium block mb-1">Full Name *</label>
                   <input
                     placeholder="Enter your full name"
                     value={profile.personal.fullName}
@@ -939,11 +1042,11 @@ export default function VaultPage() {
                         personal: { ...profile.personal, fullName: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Email *</label>
+                  <label className="text-slate-600 font-medium block mb-1">Email *</label>
                   <input
                     placeholder="you@example.com"
                     value={profile.personal.email}
@@ -953,11 +1056,11 @@ export default function VaultPage() {
                         personal: { ...profile.personal, email: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Phone / WhatsApp</label>
+                  <label className="text-slate-600 font-medium block mb-1">Phone / WhatsApp</label>
                   <input
                     placeholder="+92-300-..."
                     value={profile.personal.phone}
@@ -967,11 +1070,11 @@ export default function VaultPage() {
                         personal: { ...profile.personal, phone: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">City &amp; Country</label>
+                  <label className="text-slate-600 font-medium block mb-1">City &amp; Country</label>
                   <input
                     placeholder="e.g. Islamabad, Pakistan"
                     value={profile.personal.location}
@@ -981,11 +1084,11 @@ export default function VaultPage() {
                         personal: { ...profile.personal, location: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Country / Citizenship</label>
+                  <label className="text-slate-600 font-medium block mb-1">Country / Citizenship</label>
                   <input
                     placeholder="Pakistan"
                     value={profile.personal.country}
@@ -999,11 +1102,11 @@ export default function VaultPage() {
                         },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Min Remote Salary (USD/mo)</label>
+                  <label className="text-slate-600 font-medium block mb-1">Min Remote Salary (USD/mo)</label>
                   <input
                     type="number"
                     value={profile.preferences.minimumSalaryUsd}
@@ -1016,11 +1119,11 @@ export default function VaultPage() {
                         },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">GitHub URL</label>
+                  <label className="text-slate-600 font-medium block mb-1">GitHub URL</label>
                   <input
                     placeholder="https://github.com/username"
                     value={profile.personal.githubUrl}
@@ -1030,11 +1133,11 @@ export default function VaultPage() {
                         personal: { ...profile.personal, githubUrl: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">LinkedIn URL</label>
+                  <label className="text-slate-600 font-medium block mb-1">LinkedIn URL</label>
                   <input
                     placeholder="https://linkedin.com/in/username"
                     value={profile.personal.linkedinUrl}
@@ -1044,13 +1147,13 @@ export default function VaultPage() {
                         personal: { ...profile.personal, linkedinUrl: e.target.value },
                       })
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                 </div>
               </div>
 
               <div className="text-xs">
-                <label className="text-slate-400 block mb-1">Professional Summary / Bio</label>
+                <label className="text-slate-600 font-medium block mb-1">Professional Summary / Bio</label>
                 <textarea
                   rows={2}
                   placeholder="Describe your degree, years of experience, and target roles/scholarships..."
@@ -1061,18 +1164,18 @@ export default function VaultPage() {
                       personal: { ...profile.personal, summary: e.target.value },
                     })
                   }
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-slate-100"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                 />
               </div>
 
               {/* Skills (Interactive Add / Remove) */}
               <div className="space-y-2 text-xs">
-                <div className="text-slate-400 font-medium">Your Skills</div>
+                <div className="text-slate-700 font-semibold">Your Skills</div>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.skills.map((s) => (
                     <span
                       key={s}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-300"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium"
                     >
                       {s}
                       <button
@@ -1083,7 +1186,7 @@ export default function VaultPage() {
                             skills: profile.skills.filter((item) => item !== s),
                           })
                         }
-                        className="hover:text-white cursor-pointer"
+                        className="hover:text-indigo-950 cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1105,7 +1208,7 @@ export default function VaultPage() {
                         setNewSkill("");
                       }
                     }}
-                    className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-100"
+                    className="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 py-1.5 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                   <button
                     type="button"
@@ -1116,7 +1219,7 @@ export default function VaultPage() {
                       }
                       setNewSkill("");
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add
@@ -1126,12 +1229,12 @@ export default function VaultPage() {
 
               {/* Certifications (Interactive Add / Remove) */}
               <div className="space-y-2 text-xs">
-                <div className="text-slate-400 font-medium">Certifications &amp; Test Scores</div>
+                <div className="text-slate-700 font-semibold">Certifications &amp; Test Scores</div>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.certifications.map((c) => (
                     <span
                       key={c}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/25 text-purple-300"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 font-medium"
                     >
                       {c}
                       <button
@@ -1142,7 +1245,7 @@ export default function VaultPage() {
                             certifications: profile.certifications.filter((item) => item !== c),
                           })
                         }
-                        className="hover:text-white cursor-pointer"
+                        className="hover:text-violet-950 cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1155,7 +1258,7 @@ export default function VaultPage() {
                     placeholder="Add certification or score (e.g. AWS SAA, IELTS 7.5)..."
                     value={newCert}
                     onChange={(e) => setNewCert(e.target.value)}
-                    className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-100"
+                    className="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 py-1.5 text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
                   />
                   <button
                     type="button"
@@ -1167,7 +1270,7 @@ export default function VaultPage() {
                       });
                       setNewCert("");
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add
@@ -1177,17 +1280,17 @@ export default function VaultPage() {
 
               {/* Education & Experience Interactive Editors */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2.5">
-                  <div className="font-semibold text-slate-200">Education</div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                  <div className="font-bold text-slate-900">Education</div>
                   {profile.education.map((edu, i) => (
                     <div
                       key={i}
-                      className="rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-slate-400"
+                      className="rounded-lg bg-white border border-slate-200 p-2.5 flex items-start justify-between gap-2 text-slate-600"
                     >
                       <div>
-                        <div className="text-slate-200 font-medium">{edu.degree}</div>
+                        <div className="text-slate-900 font-semibold">{edu.degree}</div>
                         <div>{edu.institution}</div>
-                        <div className="text-emerald-400">
+                        <div className="text-emerald-600 font-medium">
                           CGPA/Grade: {edu.cgpaOrGrade} {edu.endYear ? `· ${edu.endYear}` : ""}
                         </div>
                       </div>
@@ -1199,37 +1302,37 @@ export default function VaultPage() {
                             education: profile.education.filter((_, idx) => idx !== i),
                           })
                         }
-                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
-                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                  <div className="space-y-1.5 pt-2 border-t border-slate-200">
                     <input
                       placeholder="Degree (e.g. BS Computer Science)"
                       value={newEdu.degree}
                       onChange={(e) => setNewEdu({ ...newEdu, degree: e.target.value })}
-                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <input
                       placeholder="University / Institution"
                       value={newEdu.institution}
                       onChange={(e) => setNewEdu({ ...newEdu, institution: e.target.value })}
-                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <div className="flex gap-1.5">
                       <input
                         placeholder="CGPA (e.g. 3.7 / 4.0)"
                         value={newEdu.cgpaOrGrade}
                         onChange={(e) => setNewEdu({ ...newEdu, cgpaOrGrade: e.target.value })}
-                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                       />
                       <input
                         placeholder="Year"
                         value={newEdu.endYear}
                         onChange={(e) => setNewEdu({ ...newEdu, endYear: e.target.value })}
-                        className="w-20 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                        className="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-slate-900"
                       />
                     </div>
                     <button
@@ -1253,22 +1356,22 @@ export default function VaultPage() {
                         });
                         setNewEdu({ degree: "", institution: "", cgpaOrGrade: "", endYear: "" });
                       }}
-                      className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer"
+                      className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
                     >
                       + Add Education
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2.5">
-                  <div className="font-semibold text-slate-200">Work Experience</div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                  <div className="font-bold text-slate-900">Work Experience</div>
                   {profile.experience.map((exp, i) => (
                     <div
                       key={i}
-                      className="rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-slate-400"
+                      className="rounded-lg bg-white border border-slate-200 p-2.5 flex items-start justify-between gap-2 text-slate-600"
                     >
                       <div>
-                        <div className="text-slate-200 font-medium">
+                        <div className="text-slate-900 font-semibold">
                           {exp.role} · {exp.organization}
                         </div>
                         <div>
@@ -1283,44 +1386,44 @@ export default function VaultPage() {
                             experience: profile.experience.filter((_, idx) => idx !== i),
                           })
                         }
-                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
-                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                  <div className="space-y-1.5 pt-2 border-t border-slate-200">
                     <input
                       placeholder="Role (e.g. Full-Stack Developer)"
                       value={newExp.role}
                       onChange={(e) => setNewExp({ ...newExp, role: e.target.value })}
-                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <input
                       placeholder="Company / Organization"
                       value={newExp.organization}
                       onChange={(e) => setNewExp({ ...newExp, organization: e.target.value })}
-                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <div className="flex gap-1.5">
                       <input
                         placeholder="Start (2024-01)"
                         value={newExp.startDate}
                         onChange={(e) => setNewExp({ ...newExp, startDate: e.target.value })}
-                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-slate-900"
                       />
                       <input
                         placeholder="End (Present)"
                         value={newExp.endDate}
                         onChange={(e) => setNewExp({ ...newExp, endDate: e.target.value })}
-                        className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1.5 text-slate-100"
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-slate-900"
                       />
                     </div>
                     <input
                       placeholder="Key achievement / highlight"
                       value={newExp.highlight}
                       onChange={(e) => setNewExp({ ...newExp, highlight: e.target.value })}
-                      className="w-full rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <button
                       type="button"
@@ -1343,7 +1446,7 @@ export default function VaultPage() {
                         });
                         setNewExp({ role: "", organization: "", startDate: "", endDate: "", highlight: "" });
                       }}
-                      className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer"
+                      className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
                     >
                       + Add Experience
                     </button>
@@ -1352,17 +1455,17 @@ export default function VaultPage() {
               </div>
 
               {/* Projects Quick Add */}
-              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3.5 space-y-2 text-xs">
-                <div className="font-semibold text-slate-200">Projects ({profile.projects.length})</div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs">
+                <div className="font-bold text-slate-900">Projects ({profile.projects.length})</div>
                 {profile.projects.map((p, i) => (
                   <div
                     key={i}
-                    className="rounded-lg bg-slate-900/70 border border-slate-800 p-2 flex items-start justify-between gap-2 text-slate-300"
+                    className="rounded-lg bg-white border border-slate-200 p-2.5 flex items-start justify-between gap-2 text-slate-600"
                   >
                     <div>
-                      <span className="font-semibold text-white">{p.name}</span>{" "}
-                      <span className="text-sky-300">({p.techStack.join(", ")})</span>
-                      <div className="text-slate-400">{p.summary}</div>
+                      <span className="font-semibold text-slate-900">{p.name}</span>{" "}
+                      <span className="text-indigo-600 font-medium">({p.techStack.join(", ")})</span>
+                      <div className="text-slate-500 mt-0.5">{p.summary}</div>
                     </div>
                     <button
                       type="button"
@@ -1372,31 +1475,31 @@ export default function VaultPage() {
                           projects: profile.projects.filter((_, idx) => idx !== i),
                         })
                       }
-                      className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200">
                   <input
                     placeholder="Project Name"
                     value={newProj.name}
                     onChange={(e) => setNewProj({ ...newProj, name: e.target.value })}
-                    className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    className="rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                   />
                   <input
                     placeholder="Tech Stack (comma separated)"
                     value={newProj.techStack}
                     onChange={(e) => setNewProj({ ...newProj, techStack: e.target.value })}
-                    className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                    className="rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                   />
                   <div className="flex gap-1.5">
                     <input
                       placeholder="Summary / Impact"
                       value={newProj.summary}
                       onChange={(e) => setNewProj({ ...newProj, summary: e.target.value })}
-                      className="flex-1 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-slate-100"
+                      className="flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-slate-900"
                     />
                     <button
                       type="button"
@@ -1420,7 +1523,7 @@ export default function VaultPage() {
                         });
                         setNewProj({ name: "", techStack: "", summary: "" });
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
                     >
                       +
                     </button>
@@ -1429,15 +1532,15 @@ export default function VaultPage() {
               </div>
 
               {/* Instant Real-Time Results Panel */}
-              <div className="rounded-2xl bg-gradient-to-br from-emerald-950/40 via-slate-950 to-sky-950/30 border border-emerald-500/30 p-4 space-y-3">
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-indigo-50 border border-emerald-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                  <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4" />
                     Matched Opportunities ({liveOpportunities.length})
                   </div>
                   <Link
                     href="/opportunities"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                   >
                     <span>Open Opportunities</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1445,7 +1548,7 @@ export default function VaultPage() {
                 </div>
 
                 {liveOpportunities.length === 0 ? (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-600">
                     Click <strong>Save &amp; Show Live Results</strong> to find and score live matches.
                   </p>
                 ) : (
@@ -1453,24 +1556,24 @@ export default function VaultPage() {
                     {liveOpportunities.slice(0, 4).map((opp) => (
                       <div
                         key={opp.id}
-                        className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span
                               className={`px-2 py-0.5 rounded font-bold ${
                                 opp.matchScore >= 80
-                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  ? "bg-emerald-100 text-emerald-800"
                                   : opp.matchScore >= 55
-                                    ? "bg-amber-500/20 text-amber-300"
-                                    : "bg-rose-500/20 text-rose-300"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-rose-100 text-rose-800"
                               }`}
                             >
                               {opp.matchScore}%
                             </span>
-                            <span className="font-semibold text-white truncate">{opp.title}</span>
+                            <span className="font-semibold text-slate-900 truncate">{opp.title}</span>
                           </div>
-                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">
+                          <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
                             {opp.matchSummary}
                           </p>
                         </div>
@@ -1479,16 +1582,16 @@ export default function VaultPage() {
                             type="button"
                             onClick={() => handleQuickPrepare(opp)}
                             disabled={busy === `prep_${opp.id}`}
-                            className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
                           >
-                            {busy === `prep_${opp.id}` ? "Preparing..." : "Prepare"}
+                            {busy === `prep_${opp.id}` ? "Preparing..." : "Apply & Prepare"}
                           </button>
                           {opp.url && (
                             <a
                               href={opp.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium"
+                              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium"
                             >
                               Open
                             </a>
@@ -1502,13 +1605,13 @@ export default function VaultPage() {
 
               {/* Missing Info Warnings */}
               {profile.missingInfoWarnings.length > 0 && (
-                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Missing / Unverified Information Guardrail
                   </div>
                   {profile.missingInfoWarnings.map((w, i) => (
-                    <p key={i} className="text-xs text-amber-200/80">
+                    <p key={i} className="text-xs text-amber-900">
                       • {w}
                     </p>
                   ))}
@@ -1518,26 +1621,26 @@ export default function VaultPage() {
               {/* Evidence Citations */}
               {profile.citations.length > 0 && (
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-                    <ShieldAlert className="h-3.5 w-3.5 text-emerald-400" />
+                  <div className="text-xs font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 text-emerald-600" />
                     Evidence-Based Citations (Anti-Hallucination Grounding)
                   </div>
                   <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                     {profile.citations.map((c, idx) => (
                       <div
                         key={idx}
-                        className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 text-xs"
+                        className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-200">
-                            {c.field}: <span className="text-sky-300">{c.value}</span>
+                          <span className="font-semibold text-slate-900">
+                            {c.field}: <span className="text-indigo-600">{c.value}</span>
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] uppercase">
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px] uppercase">
                             {c.confidence}
                           </span>
                         </div>
-                        <div className="text-slate-400 mt-1">
-                          Source: <span className="text-slate-300">{c.sourceDocName}</span> — &ldquo;
+                        <div className="text-slate-600 mt-1">
+                          Source: <span className="text-slate-900 font-medium">{c.sourceDocName}</span> — &ldquo;
                           {c.excerpt}&rdquo;
                         </div>
                       </div>

@@ -35,25 +35,84 @@ const FORM_MAP_SCHEMA = {
   required: ["opportunityTitle", "organizationName", "matchScore", "matchNote", "mappings"],
 };
 
+export interface VaultDocumentHint {
+  id: string;
+  name: string;
+  mimeType: string;
+  category: string;
+  hasBinary: boolean;
+}
+
+function resolveFileFieldMapping(
+  f: FormFieldInput,
+  documents: VaultDocumentHint[]
+): MappedFormField {
+  const key = `${f.label} ${f.name} ${f.placeholder} ${f.helperText || ""}`.toLowerCase();
+  const binaryDocs = documents.filter((d) => d.hasBinary);
+
+  let matched: VaultDocumentHint | undefined;
+  if (/photo|image|headshot|avatar|portrait|picture/i.test(key)) {
+    matched = binaryDocs.find(
+      (d) =>
+        d.mimeType.startsWith("image/") ||
+        /photo|image|headshot|portrait|avatar|pic/i.test(d.name)
+    );
+  } else if (/passport|cnic|identity|\bid\b/i.test(key)) {
+    matched = binaryDocs.find(
+      (d) => d.category === "identity" || /passport|cnic|identity|\bid\b/i.test(d.name)
+    );
+  } else if (/transcript|degree|diploma|marksheet/i.test(key)) {
+    matched = binaryDocs.find(
+      (d) => d.category === "transcript" || /transcript|degree|diploma/i.test(d.name)
+    );
+  } else if (/certificate|ielts|toefl|award/i.test(key)) {
+    matched = binaryDocs.find(
+      (d) => d.category === "certificate" || /cert|ielts|toefl/i.test(d.name)
+    );
+  } else if (/resume|cv|curriculum/i.test(key) || !/cover/i.test(key)) {
+    matched =
+      binaryDocs.find((d) => d.category === "resume" || /cv|resume/i.test(d.name)) ||
+      binaryDocs.find((d) => d.mimeType === "application/pdf");
+  }
+
+  if (matched) {
+    return {
+      id: f.id,
+      label: f.label || f.name || "Document Upload",
+      value: matched.name,
+      source: "verified_profile",
+      confidence: 0.95,
+      evidenceNote: `Ready from Google Drive/Vault: ${matched.name}`,
+      action: "fill",
+      vaultDocId: matched.id,
+      vaultDocName: matched.name,
+    };
+  }
+
+  const labelName = f.label || f.name || "Document / Image";
+  return {
+    id: f.id,
+    label: labelName,
+    value: "",
+    source: "needs_user_input",
+    confidence: 0.2,
+    evidenceNote: `Required "${labelName}" is missing in your Google Drive — please upload it to your Google Drive & sync Data Vault.`,
+    action: "manual_upload",
+  };
+}
+
 function heuristicFallbackMap(
   fields: FormFieldInput[],
   profile: UserProfile,
   memory: SmartMemoryItem[],
-  pageTitle: string
+  pageTitle: string,
+  documents: VaultDocumentHint[] = []
 ): MappedFormField[] {
   return fields.map((f) => {
     const key = `${f.label} ${f.name} ${f.placeholder} ${f.helperText || ""}`.toLowerCase();
 
     if (f.type === "file") {
-      return {
-        id: f.id,
-        label: f.label || f.name || "Document Upload",
-        value: "",
-        source: "needs_user_input",
-        confidence: 0.9,
-        evidenceNote: "Browser security requires you to pick the local file (e.g., CV/Transcript).",
-        action: "manual_upload",
-      };
+      return resolveFileFieldMapping(f, documents);
     }
 
     const memHit = memory.find((m) => {
@@ -177,6 +236,7 @@ export async function runDynamicFormCopilotAgent(input: {
   fields: FormFieldInput[];
   profile: UserProfile;
   memory: SmartMemoryItem[];
+  documents?: VaultDocumentHint[];
 }): Promise<{
   opportunityTitle: string;
   organizationName: string;
@@ -188,14 +248,21 @@ export async function runDynamicFormCopilotAgent(input: {
   modelUsed: string;
 }> {
   const capability = detectDomainCapability(input.url);
+  const documents = input.documents || [];
 
   const fallbackResult = {
     opportunityTitle: input.pageTitle || "Detected Application Form",
     organizationName: capability.domain,
     matchScore: 80,
-    matchNote: "Mapped using Verified Profile + Smart Memory (deterministic fallback).",
+    matchNote: "Mapped using Verified Profile (deterministic fallback).",
     capability,
-    mappings: heuristicFallbackMap(input.fields, input.profile, input.memory, input.pageTitle),
+    mappings: heuristicFallbackMap(
+      input.fields,
+      input.profile,
+      input.memory,
+      input.pageTitle,
+      documents
+    ),
     mode: "fallback" as const,
   };
 
@@ -241,17 +308,27 @@ ${JSON.stringify(input.memory)}`,
       temperature: 0.15,
     });
 
-    const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => ({
-      ...m,
-      source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
-        m.source
-      )
-        ? m.source
-        : "ai_generated") as MappedFormField["source"],
-      action: (["fill", "select", "check", "manual_upload", "ask_user"].includes(m.action)
-        ? m.action
-        : "fill") as MappedFormField["action"],
-    }));
+    const fileFieldById = new Map(
+      input.fields.filter((f) => f.type === "file").map((f) => [f.id, f])
+    );
+
+    const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => {
+      const fileField = fileFieldById.get(m.id);
+      if (fileField) {
+        return resolveFileFieldMapping(fileField, documents);
+      }
+      return {
+        ...m,
+        source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
+          m.source
+        )
+          ? m.source
+          : "ai_generated") as MappedFormField["source"],
+        action: (["fill", "select", "check", "manual_upload", "ask_user"].includes(m.action)
+          ? m.action
+          : "fill") as MappedFormField["action"],
+      };
+    });
 
     return {
       opportunityTitle: data.opportunityTitle || input.pageTitle,

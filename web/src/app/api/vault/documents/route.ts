@@ -12,8 +12,27 @@ import { runProfileExtractionAgent } from "@/lib/agents/profileAgent";
 import { extractDocxText } from "@/lib/docx";
 import type { VaultDocument } from "@/lib/types";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const downloadId = req.nextUrl.searchParams.get("downloadId");
   const docs = await listDocuments();
+
+  if (downloadId) {
+    const found = docs.find((d) => d.id === downloadId);
+    if (!found) {
+      return NextResponse.json({ error: "Document not found" }, { status: 404 });
+    }
+    return NextResponse.json({
+      ok: true,
+      document: {
+        id: found.id,
+        name: found.name,
+        mimeType: found.mimeType,
+        rawBase64: found.rawBase64 || null,
+        extractedText: found.extractedText,
+      },
+    });
+  }
+
   return NextResponse.json({
     documents: docs.map((d) => ({
       ...d,

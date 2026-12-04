@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runDynamicFormCopilotAgent } from "@/lib/agents/formCopilotAgent";
-import { getProfile, listSmartMemory, logAgentStep } from "@/lib/db";
+import { getProfile, listDocuments, logAgentStep } from "@/lib/db";
 import type { FormFieldInput } from "@/lib/types";
 
 export async function OPTIONS() {
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       fields?: FormFieldInput[];
     };
 
-    const [profile, memory] = await Promise.all([getProfile(), listSmartMemory()]);
+    const [profile, docs] = await Promise.all([getProfile(), listDocuments()]);
 
     const result = await runDynamicFormCopilotAgent({
       url: body.url || "https://unknown.local",
@@ -24,7 +24,14 @@ export async function POST(req: NextRequest) {
       pageContextText: body.pageContextText || "",
       fields: body.fields || [],
       profile,
-      memory,
+      memory: [],
+      documents: docs.map((d) => ({
+        id: d.id,
+        name: d.name,
+        mimeType: d.mimeType,
+        category: d.category,
+        hasBinary: Boolean(d.rawBase64),
+      })),
     });
 
     await logAgentStep({

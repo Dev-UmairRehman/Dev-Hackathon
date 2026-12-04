@@ -446,6 +446,29 @@
       const tag = el.tagName.toLowerCase();
       const inputType = (el.type || "").toLowerCase();
 
+      if (inputType === "file" && item.fileBase64 && item.fileName) {
+        try {
+          const bin = atob(item.fileBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          const fileObj = new File([bytes], item.fileName, {
+            type: item.fileMimeType || "application/octet-stream",
+          });
+          const dt = new DataTransfer();
+          dt.items.add(fileObj);
+          el.files = dt.files;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          filledCount++;
+          if (el.files && el.files.length > 0) verifiedCount++;
+          el.style.outline = "2px solid #10b981";
+        } catch {
+          skipped.push(`${item.label} (select file manually)`);
+          el.style.outline = "2px solid #f59e0b";
+        }
+        continue;
+      }
+
       if (inputType === "checkbox") {
         const shouldCheck =
           item.value === "true" || item.value === "1" || item.value.toLowerCase() === "yes";

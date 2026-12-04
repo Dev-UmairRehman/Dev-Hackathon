@@ -419,9 +419,41 @@ function renderMappings(mappings) {
 
 fillBtn.addEventListener("click", async () => {
   if (!currentTabId || !lastResponse) return;
+  fillBtn.disabled = true;
   try {
+    const baseUrl = backendInput.value.trim().replace(/\/$/, "");
+    const missingUploads = (lastResponse.mappings || [])
+      .filter((m) => m.action === "manual_upload")
+      .map((m) => m.label);
+
+    const enriched = await Promise.all(
+      (lastResponse.mappings || []).map(async (m) => {
+        if (!m.vaultDocId) return m;
+        try {
+          const docRes = await fetch(
+            `${baseUrl}/api/vault/documents?downloadId=${encodeURIComponent(m.vaultDocId)}`,
+            { headers: apiHeaders(), credentials: "include" }
+          );
+          if (docRes.ok) {
+            const docJson = await docRes.json();
+            if (docJson.document?.rawBase64) {
+              return {
+                ...m,
+                fileBase64: docJson.document.rawBase64,
+                fileMimeType: docJson.document.mimeType,
+                fileName: docJson.document.name,
+              };
+            }
+          }
+        } catch {
+          // ignore doc download error
+        }
+        return m;
+      })
+    );
+
     const byFrame = new Map();
-    for (const m of lastResponse.mappings || []) {
+    for (const m of enriched) {
       const { frameId, localId } = parseFrameFieldId(m.id);
       if (!byFrame.has(frameId)) byFrame.set(frameId, []);
       byFrame.get(frameId).push({ ...m, id: localId });
@@ -448,15 +480,23 @@ fillBtn.addEventListener("click", async () => {
       }
     }
 
-    showStatus(
-      `Filled ${totalFilled} fields (${totalVerified} verified in DOM).${
-        allSkipped.length
-          ? ` Manual attention: ${allSkipped.join(", ")}.`
-          : " Review page, complete any verification, and submit manually!"
-      }`
-    );
+    if (missingUploads.length > 0) {
+      showStatus(
+        `Filled ${totalFilled} fields (${totalVerified} verified). Missing in Google Drive: ${missingUploads.join(", ")} — upload to your Drive & sync Data Vault.`
+      );
+    } else {
+      showStatus(
+        `Filled ${totalFilled} fields (${totalVerified} verified in DOM).${
+          allSkipped.length
+            ? ` Needs input: ${allSkipped.join(", ")}.`
+            : " Review page, complete any verification, and submit manually!"
+        }`
+      );
+    }
   } catch (err) {
     showStatus(`Fill error: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    fillBtn.disabled = false;
   }
 });
 
