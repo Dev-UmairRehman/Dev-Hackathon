@@ -74,15 +74,15 @@
     }
 
     let node = el.parentElement;
-    for (let depth = 0; depth < 4 && node; depth++, node = node.parentElement) {
+    for (let depth = 0; depth < 5 && node; depth++, node = node.parentElement) {
       const candidate = node.querySelector(
-        "label, legend, [data-test-form-element-label], .fb-dash-form-element__label, .artdeco-text-input--label, [data-automation-id='formLabel'], [role='heading'], h3, h4"
+        "label, legend, [data-test-form-element-label], [data-test-single-line-text-form-component] label, .fb-dash-form-element__label, .artdeco-text-input--label, [data-automation-id='formLabel'], .application-label, [data-qa='label'], [data-testid*='question'], [data-testid*='label'], .field-label, [role='heading'], h3, h4"
       );
       const txt = cleanNodeText(candidate);
       if (txt && txt.length < 180) return txt;
     }
 
-    return el.placeholder || el.name || el.id || "";
+    return el.placeholder || el.getAttribute("data-placeholder") || el.name || el.id || "";
   }
 
   function extractFormSchema() {
@@ -199,7 +199,10 @@
         type: inputType,
         required: Boolean(el.required || el.getAttribute("aria-required") === "true"),
         options,
-        helperText: el.getAttribute("title") || "",
+        helperText:
+          inputType === "file" && el.getAttribute("accept")
+            ? `Accepts: ${el.getAttribute("accept")}`
+            : el.getAttribute("title") || "",
         currentValue: inputType === "checkbox" ? String(el.checked) : el.value || "",
         selectorHint: `${tag}${el.id ? "#" + el.id : ""}`,
       });
@@ -256,8 +259,10 @@
     });
 
     // Contenteditable textboxes
-    querySelectorAllDeep('[role="textbox"][contenteditable="true"]').forEach((tb, idx) => {
-      if (!isVisible(tb)) return;
+    querySelectorAllDeep(
+      '[role="textbox"][contenteditable="true"], [contenteditable="true"]:not([role="button"]):not([aria-hidden="true"])'
+    ).forEach((tb, idx) => {
+      if (!isVisible(tb) || tb.getAttribute("data-autoapply-id")) return;
       const ariaId = `autoapply_aria_tb_${idx}`;
       tb.setAttribute("data-autoapply-id", ariaId);
       elRegistry.set(ariaId, tb);
@@ -279,16 +284,30 @@
     const actionBtns = querySelectorAllDeep('button, input[type="submit"], a[role="button"]').filter(isVisible);
     const hasNextStep = actionBtns.some((b) => /\b(next|continue|save\s*&\s*continue)\b/i.test(cleanNodeText(b) || b.value || ""));
 
-    let rawContextEl = document.body;
-    if (/linkedin\.com$/i.test(window.location.hostname)) {
-      rawContextEl =
-        document.querySelector(".jobs-search__job-details, .job-view-layout, .jobs-description, main") ||
-        document.body;
-    } else if (document.querySelector("main")) {
-      rawContextEl = document.querySelector("main");
+    const focusedSelectors = [
+      ".jobs-easy-apply-modal",
+      "[role='dialog'][aria-modal='true']",
+      ".artdeco-modal",
+      ".jobs-search__job-details",
+      ".job-view-layout",
+      ".jobs-description",
+      "#jobDescriptionText",
+      ".jobsearch-JobComponent",
+      "[data-test='job-description']",
+      "[data-testid*='job-details']",
+      "#application-form",
+      "#application_form",
+      "main",
+    ];
+    const focusedParts = [];
+    for (const sel of focusedSelectors) {
+      const node = document.querySelector(sel);
+      if (node && isVisible(node)) {
+        const txt = cleanNodeText(node);
+        if (txt && txt.length > 80) focusedParts.push(txt);
+      }
     }
-
-    const pageContextText = (rawContextEl?.innerText || document.body?.innerText || "")
+    const pageContextText = (focusedParts.join("\n\n") || cleanNodeText(document.body))
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 7500);

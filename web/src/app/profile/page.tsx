@@ -517,7 +517,7 @@ export default function ProfilePage() {
 
             {/* Accessibility Voice Intake */}
             <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#171717] flex items-center gap-2">
                   <Mic className="h-4 w-4 text-[#315c4c]" />
                   Voice Input (EN / اردو)
@@ -989,7 +989,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Education & Experience */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="profile-history-grid gap-4 text-xs">
                   <div className="rounded-xl bg-[#f7f5f0] border border-[#e4dfd3] p-3.5 space-y-2.5">
                     <div className="font-bold text-[#171717]">Education</div>
                     {profile.education.map((edu, i) => (
@@ -1031,7 +1031,7 @@ export default function ProfilePage() {
                         onChange={(e) => setNewEdu({ ...newEdu, institution: e.target.value })}
                         className="w-full rounded-xl bg-white border border-[#d2cbba] px-2.5 py-1.5 text-[#171717] placeholder:text-[#9aa39d]"
                       />
-                      <div className="flex gap-1.5">
+                      <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-1.5">
                         <input
                           placeholder="CGPA (e.g. 3.7 / 4.0)"
                           value={newEdu.cgpaOrGrade}
@@ -1115,7 +1115,7 @@ export default function ProfilePage() {
                         onChange={(e) => setNewExp({ ...newExp, organization: e.target.value })}
                         className="w-full rounded-xl bg-white border border-[#d2cbba] px-2.5 py-1.5 text-[#171717] placeholder:text-[#9aa39d]"
                       />
-                      <div className="flex gap-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
                         <input
                           placeholder="Start (2024-01)"
                           value={newExp.startDate}
@@ -1191,7 +1191,7 @@ export default function ProfilePage() {
                       </button>
                     </div>
                   ))}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#e4dfd3]">
+                  <div className="profile-project-grid gap-2 pt-2 border-t border-[#e4dfd3]">
                     <input
                       placeholder="Project Name"
                       value={newProj.name}

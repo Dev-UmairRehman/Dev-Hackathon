@@ -36,7 +36,7 @@ export function Sidebar() {
   return (
     <>
       <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#e4dfd3] bg-[#f7f5f0]/95 backdrop-blur">
-        <div className="p-5 border-b border-[#e4dfd3] flex items-center justify-between gap-2">
+        <div className="p-4 sm:p-5 border-b border-[#e4dfd3] flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="inline-block">
             <BrandLogo />
           </Link>
@@ -50,7 +50,7 @@ export function Sidebar() {
           </button>
         </div>
 
-        <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
+        <nav aria-label="Main navigation" className="max-w-full p-3 flex lg:flex-col gap-1 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -62,7 +62,7 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
+                className={`shrink-0 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
                   active
                     ? "bg-[#315c4c] text-[#f7f5f0] font-semibold shadow-xs"
                     : "text-[#6f7a74] hover:text-[#171717] hover:bg-[#efebe1]/75"

@@ -502,6 +502,10 @@ function renderMappings(mappings) {
 
 fillBtn.addEventListener("click", async () => {
   if (!currentTabId || !lastResponse) return;
+  if (lastResponse.capability?.automationAllowed === false || lastResponse.capability?.mode === "copilot_only") {
+    showStatus("This platform supports copy-ready answers only. Complete the application manually.");
+    return;
+  }
   fillBtn.disabled = true;
   startAgentBanner(
     "Form Autofill & Attachment Agent",
@@ -597,7 +601,7 @@ fillBtn.addEventListener("click", async () => {
     completeAgentBanner("Form Autofill & Attachment Agent", errMsg, true, 5000);
     showStatus(`Fill error: ${errMsg}`);
   } finally {
-    fillBtn.disabled = false;
+    fillBtn.disabled = lastResponse?.capability?.automationAllowed === false || lastResponse?.capability?.mode === "copilot_only";
   }
 });
 

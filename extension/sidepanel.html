@@ -35,13 +35,17 @@
       <div class="row">
         <input id="backendUrl" type="text" value="https://autoapply-ai-agent.vercel.app" />
         <button id="saveBackendBtn" class="btn secondary">Save</button>
+        <button id="syncBtn" class="btn secondary" type="button" title="Sync Workspace Key from open session">
+          Sync
+        </button>
       </div>
       <input
         id="workspaceKey"
         type="text"
-        placeholder="Workspace Key (optional, from web Extension modal)"
+        placeholder="Workspace Key (auto-synced from Profile tab)"
         style="margin-top: 6px; width: 100%;"
       />
+      <div id="workspaceHint" class="ws-hint">Not paired yet — click Sync or open AutoApply Profile</div>
     </section>
 
     <section class="actions">
@@ -66,6 +70,7 @@
     <div id="statusBox" class="status hidden"></div>
     <div id="capabilityBox" class="capability hidden"></div>
     <div id="captchaBox" class="warning hidden"></div>
+    <div id="missingBox" class="warning hidden"></div>
 
     <section id="summaryCard" class="card hidden">
       <div class="summary-top">
@@ -89,6 +94,9 @@
       <button id="fillBtn" class="btn primary full">Fill Permitted Fields on Page</button>
       <button id="logBtn" class="btn secondary full">
         Approve &amp; Log Submission to Dashboard
+      </button>
+      <button id="openAppsBtn" class="btn secondary full hidden" type="button">
+        Open Prepared Pack in Applications
       </button>
     </footer>
 

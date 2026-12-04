@@ -119,7 +119,7 @@ export function ExtensionInstallModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14312a]/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-[16px] bg-white border border-[#e4dfd3] p-6 space-y-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Install Chrome extension" className="w-full min-w-0 max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[16px] bg-white border border-[#e4dfd3] p-4 sm:p-6 space-y-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <BrandMark className="size-10" />

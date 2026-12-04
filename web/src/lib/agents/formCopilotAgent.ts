@@ -70,7 +70,7 @@ function resolveFileFieldMapping(
     matched = binaryDocs.find(
       (d) => d.category === "certificate" || /cert|ielts|toefl/i.test(d.name)
     );
-  } else if (/resume|cv|curriculum/i.test(key) || !/cover/i.test(key)) {
+  } else if (/resume|\bcv\b|curriculum/i.test(key)) {
     matched =
       binaryDocs.find((d) => d.category === "resume" || /cv|resume/i.test(d.name)) ||
       binaryDocs.find((d) => d.mimeType === "application/pdf");
@@ -153,7 +153,7 @@ function heuristicFallbackMap(
     } else if (/portfolio|website/i.test(key)) {
       value = profile.personal.portfolioUrl;
     } else if (/country|citizenship|nationality/i.test(key)) {
-      value = profile.personal.country;
+      value = /citizenship|nationality/i.test(key) ? profile.personal.nationality : profile.personal.country;
     } else if (/city|location|address/i.test(key)) {
       value = profile.personal.location || profile.personal.city;
     } else if (/university|institution|college/i.test(key)) {
@@ -192,7 +192,7 @@ function heuristicFallbackMap(
           opt.toLowerCase().includes(value.toLowerCase()) ||
           value.toLowerCase().includes(opt.toLowerCase())
       );
-      value = matchedOpt || f.options[0];
+      value = matchedOpt || "";
     }
 
     return {

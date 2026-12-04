@@ -262,7 +262,7 @@ export default function ApplicationsPage() {
 
               {/* Cover Letter */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="text-xs font-semibold text-[#171717]">
                     Tailored Cover Letter / Statement (Editable)
                   </label>

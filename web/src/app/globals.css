@@ -29,6 +29,38 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Let nested cards and form controls shrink to the space their layout provides. */
+:where(.flex, .inline-flex, .grid) > * {
+  min-width: 0;
+}
+
+:where(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(main, [role="dialog"]) {
+  overflow-wrap: anywhere;
+}
+
+/* These sections live inside another column, so use card width, not viewport width. */
+.profile-history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.profile-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+@media (max-width: 639px) {
+  /* Keep mobile form text legible and avoid input-focus zoom on iOS. */
+  :where(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
 ::selection {
   background: var(--color-forest);
   color: var(--color-ivory);

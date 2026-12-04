@@ -22,10 +22,30 @@ const CAPABILITY_RULES: Array<{ match: RegExp; capability: DomainCapability }> =
     match: /(^|\.)indeed\.com$/i,
     capability: {
       domain: "indeed.com",
-      mode: "human_assisted",
+      mode: "copilot_only",
       automationAllowed: false,
       reason:
-        "Strict anti-bot / Cloudflare gates detected. AutoApply AI prepares tailored answers & cover letter in Copilot mode while user handles verification and submission.",
+        "Indeed uses strict Cloudflare anti-bot protection and restricts automated submission. AutoApply AI switches to Safe Copilot mode: reads your open tab and prepares copy-ready answers, tailored CV, and cover letter.",
+    },
+  },
+  {
+    match: /(^|\.)(glassdoor\.[a-z.]+|wellfound\.com|ziprecruiter\.com|upwork\.com|fiverr\.com|freelancer\.com|monster\.com|dice\.com|rozee\.pk|bayt\.com|naukri\.com)$/i,
+    capability: {
+      domain: "restricted-board",
+      mode: "copilot_only",
+      automationAllowed: false,
+      reason:
+        "Restricted job board / marketplace with login or anti-bot gates. AutoApply AI switches to Safe Copilot mode: prepares tailored answers & CV inside your open tab for manual review and submission.",
+    },
+  },
+  {
+    match: /(^|\.)(myworkdayjobs\.com|workday\.com|taleo\.net|icims\.com|successfactors\.(com|eu)|smartrecruiters\.com|jobvite\.com|breezy\.hr|rippling\.com)$/i,
+    capability: {
+      domain: "enterprise-ats",
+      mode: "human_assisted",
+      automationAllowed: true,
+      reason:
+        "Enterprise ATS portal (multi-step or account-gated) — AutoApply AI assists step-by-step on permitted fields and pauses for sign-in, verification, and manual final submit.",
     },
   },
   {
@@ -38,7 +58,7 @@ const CAPABILITY_RULES: Array<{ match: RegExp; capability: DomainCapability }> =
     },
   },
   {
-    match: /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com)$/i,
+    match: /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|gem\.com|dover\.com|bamboohr\.com)$/i,
     capability: {
       domain: "ats-portal",
       mode: "autofill_supported",
@@ -58,10 +78,13 @@ export function normalizeOpportunityUrl(raw: string): string {
 export function detectDomainCapability(urlString: string): DomainCapability {
   try {
     const parsed = new URL(normalizeOpportunityUrl(urlString));
-    const host = parsed.hostname;
+    const host = parsed.hostname.replace(/^www\./i, "");
     for (const rule of CAPABILITY_RULES) {
       if (rule.match.test(host)) {
-        return rule.capability;
+        return {
+          ...rule.capability,
+          domain: host,
+        };
       }
     }
 
@@ -224,7 +247,7 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
         text: "",
         domain: capability.domain,
         capability,
-        error: `Website returned HTTP ${res.status}. Paste the job/scholarship description or upload a screenshot instead.`,
+        error: `Website returned HTTP ${res.status}. Open the job in Chrome and use the AutoApply AI Extension in your tab, or paste the listing description / upload a screenshot instead.`,
       };
     }
 
@@ -244,7 +267,9 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
 
     if (
       combinedText.length < 120 ||
-      /captcha|verify you are human|access denied|enable javascript to view/i.test(bodyText)
+      /captcha|verify you are human|access denied|enable javascript to view|just a moment|cf-browser-verification|checking your browser|cloudflare|attention required|please enable js|sign in to view/i.test(
+        bodyText
+      )
     ) {
       return {
         ok: false,
@@ -255,7 +280,7 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
         applyUrl,
         capability,
         error:
-          "Target page appears gated by CAPTCHA, login, or client-side protection. Paste the listing text or upload a screenshot, or open it with the AutoApply AI Chrome Extension.",
+          "Target page appears gated by CAPTCHA, login, or client-side protection. Open the job in Chrome with the AutoApply AI Extension, or paste the listing text / attach a screenshot.",
       };
     }
 
