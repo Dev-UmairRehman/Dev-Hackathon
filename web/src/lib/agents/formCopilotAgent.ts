@@ -93,7 +93,7 @@ function heuristicFallbackMap(
     } else if (/portfolio|website/i.test(key)) {
       value = profile.personal.portfolioUrl;
     } else if (/country|citizenship|nationality/i.test(key)) {
-      value = profile.personal.country || "Pakistan";
+      value = profile.personal.country;
     } else if (/city|location|address/i.test(key)) {
       value = profile.personal.location || profile.personal.city;
     } else if (/university|institution|college/i.test(key)) {
@@ -103,11 +103,12 @@ function heuristicFallbackMap(
     } else if (/cgpa|gpa|grade/i.test(key)) {
       value = profile.education[0]?.cgpaOrGrade || "";
     } else if (/arrangement|work.?mode|remote/i.test(key)) {
-      value = profile.preferences.workModes[0] || "Remote";
+      value = profile.preferences.workModes[0] || "";
     } else if (/experience.*year|years.*experience|experience_years/i.test(key) || (f.type === "select" && /experience/i.test(key))) {
-      value = "1-3 years";
+      const years = computeVerifiedExperienceYears(profile);
+      value = years > 0 ? String(years) : "";
     } else if (f.type === "select" && /track|domain/i.test(key)) {
-      value = profile.preferences.domains[0] || "AI Automation";
+      value = profile.preferences.domains[0] || "";
     } else if (/project.?title/i.test(key)) {
       value = profile.projects[0]?.name || "";
     } else if (/skill/i.test(key)) {
@@ -115,7 +116,7 @@ function heuristicFallbackMap(
     } else if (/why|motivation|statement|describe|cover|experience|project/i.test(key)) {
       source = "ai_generated";
       evidenceNote = "Drafted from your verified profile for this page";
-      value = `With a ${profile.education[0]?.degree || "Computer Science"} background (${profile.education[0]?.cgpaOrGrade || "verified"}) and hands-on experience in ${profile.skills.slice(0, 5).join(", ")}, I am excited to apply for ${pageTitle}.`;
+      value = `With my ${profile.education[0]?.degree || "academic"} background${profile.education[0]?.cgpaOrGrade ? ` (${profile.education[0].cgpaOrGrade})` : ""} and experience in ${profile.skills.slice(0, 5).join(", ") || "relevant technologies"}, I am excited to apply for ${pageTitle}.`;
     } else if (f.type === "checkbox" && /confirm|agree|accurate|consent/i.test(key)) {
       value = "true";
       evidenceNote = "Standard accuracy confirmation (review before submitting)";

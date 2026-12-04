@@ -18,7 +18,7 @@ export async function POST() {
     if (existing.length === 0) {
       const discovered = await runOpportunityDiscoveryAgent(
         profile,
-        `Find opportunities matching ${profile.preferences.domains.join(", ") || profile.skills.slice(0, 4).join(", ")} for ${profile.personal.location || "Pakistan / Remote"}`,
+        `Find opportunities matching ${profile.preferences.domains.join(", ") || profile.skills.slice(0, 4).join(", ")} for ${profile.personal.location || "Remote"}`,
         4
       );
       for (const opp of discovered.opportunities) {

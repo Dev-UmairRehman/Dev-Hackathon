@@ -114,7 +114,7 @@ export async function runProfileExtractionAgent(
   }
 
   if (!isGeminiConfigured()) {
-    // Deterministic fallback extraction from plain text so local demo works even without API key
+    // Deterministic fallback extraction from plain text when Gemini API key is unset
     const mergedText = documents.map((d) => `--- ${d.name} ---\n${d.extractedText}`).join("\n\n");
     const emailMatch = mergedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     const phoneMatch = mergedText.match(/(\+?\d[\d\s-]{8,15}\d)/);
@@ -211,8 +211,8 @@ Documents Inventory:`,
       phone: data.personal.phone || currentProfile.personal.phone,
       location: data.personal.location || currentProfile.personal.location,
       city: data.personal.city || currentProfile.personal.city,
-      country: data.personal.country || currentProfile.personal.country || "Pakistan",
-      nationality: data.personal.nationality || currentProfile.personal.nationality || "Pakistani",
+      country: data.personal.country || currentProfile.personal.country || "",
+      nationality: data.personal.nationality || currentProfile.personal.nationality || "",
       linkedinUrl: data.personal.linkedinUrl || currentProfile.personal.linkedinUrl,
       githubUrl: data.personal.githubUrl || currentProfile.personal.githubUrl,
       portfolioUrl: data.personal.portfolioUrl || currentProfile.personal.portfolioUrl,

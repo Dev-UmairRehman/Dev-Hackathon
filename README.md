@@ -2,25 +2,21 @@
 
 **One Profile. Every Opportunity. Zero Repetitive Form Filling.**
 
-Built for **DevFest Pakistan 2026 Buildathon (Theme: Agents of Change)**.
-
-ApplyOS transforms a candidate's scattered resumes, transcripts, experience letters, and Google Drive files into an evidence-grounded AI identity, evaluates eligibility across jobs/scholarships/fellowships, dynamically maps & fills unfamiliar application forms via a Chrome Extension Copilot, and enforces **Human-in-the-Loop approval** before submission.
+ApplyOS connects to your Google Drive and uploaded documents to build an evidence-grounded identity profile, discovers and scores live opportunities, tailors CVs and application answers, and assists with dynamic form filling through a Chrome Extension while requiring human review before submission.
 
 ---
 
 ## Architecture
 
-1. **ApplyOS Web App & Multi-Agent Backend (`web/`)**
-   - **Profile & Evidence Agent (`src/lib/agents/profileAgent.ts`)**: Multimodal Gemini (`@google/genai`) extracts structured identity data from Google Drive docs, uploaded PDFs/images, and bilingual English/Urdu voice intake — attaching verbatim document citations (`citations[]`) and flagging missing info instead of fabricating answers.
-   - **Opportunity Discovery Agent (`src/lib/agents/discoveryAgent.ts`)**: Curates and ranks opportunities based on daily missions (remote tech roles, HEC/Erasmus scholarships, fellowships).
-   - **Eligibility Intelligence & Preparation Agent (`src/lib/agents/eligibilityAgent.ts`)**: Parses public URLs, pasted descriptions, or uploaded screenshots (VLM), verifies each requirement against Vault citations, and prepares editable cover letters & answers for human review.
-   - **Dynamic Form Intelligence Agent (`src/lib/agents/formCopilotAgent.ts`)**: Powers the Chrome Extension by mapping live DOM form fields (`input`, `select`, `textarea`, `checkbox`, `file`) to Verified Profile + Smart Application Memory, while respecting domain policies (e.g., Safe Copy-Ready Copilot mode for LinkedIn, human pause for CAPTCHAs).
-   - **Persistence (`src/lib/db.ts`)**: Dual-engine database layer supporting **Supabase PostgreSQL** (when `DATABASE_URL` is configured, schema in `web/supabase/schema.sql`) with zero-config `node:sqlite` fallback (`web/data/applyos.db`), pre-seeded with a Pakistani CS graduate demo vault (`Umair Rehman`) + 1-click reset.
-   - **Interactive Demo Portals (`/demo-portals`)**: Three structurally distinct forms (`tech-job`, `erasmus-scholarship`, and `grant-fellowship` with a simulated CAPTCHA gate) for reliable live demos.
+1. **ApplyOS Web App & AI Agents (`web/`)**
+   - **Data Vault & Google Drive Sync (`/vault`, `src/lib/drive.ts`, `src/lib/agents/profileAgent.ts`)**: Connects Google Drive OAuth2 credentials, syncs Drive docs/PDFs/images alongside uploaded files and English/Urdu voice intake, extracts structured profile fields via `@google/genai`, and attaches document citations (`citations[]`).
+   - **Opportunity Discovery & Analyzer (`/opportunities`, `src/lib/agents/discoveryAgent.ts`, `src/lib/agents/eligibilityAgent.ts`)**: Fetches live remote roles from Remotive and Arbeitnow, analyzes pasted descriptions, public URLs, or screenshots, and scores eligibility against your verified profile.
+   - **Approval Queue & Tailored CV Studio (`/applications`)**: Generates tailored CVs and cover letters, tracks prepared answers, and uses Safe Copilot mode on restricted platforms like LinkedIn.
+   - **Smart Memory (`/memory`)**: Stores approved answers for reuse across future forms.
+   - **Persistence (`src/lib/db.ts`)**: Uses Supabase PostgreSQL when `DATABASE_URL` is configured (`web/supabase/schema.sql`) or falls back to local `node:sqlite`.
 
 2. **ApplyOS Chrome Extension (`extension/`)**
-   - **Manifest V3 Side Panel (`sidepanel.html` / `sidepanel.js`)** + **DOM Inspector & React-Safe Autofill (`content.js`)**.
-   - Inspects visible inputs without hardcoded selectors, fills React/SPA controlled forms using native property setters, verifies values back in the DOM, pauses on CAPTCHAs/file uploads, and logs approved submissions back to the ApplyOS Dashboard & Smart Memory.
+   - **Manifest V3 Side Panel (`sidepanel.html`, `sidepanel.js`)** + **DOM Inspector & Autofill (`content.js`)**: Maps form inputs on live pages using your Verified Profile + Smart Memory, pauses on CAPTCHAs or file uploads, and logs submitted applications back to your dashboard.
 
 ---
 
@@ -30,47 +26,23 @@ ApplyOS transforms a candidate's scattered resumes, transcripts, experience lett
 ```bash
 cd web
 cp .env.example .env.local
-# Add your GEMINI_API_KEY from Google AI Studio / Google Cloud in .env.local
-# (Optional) Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET for live Google Drive OAuth
+# Set GEMINI_API_KEY and optional DATABASE_URL / GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 npm install
 npm run dev
 ```
-Open `http://localhost:3000`.
+Open `http://localhost:3000` (start in Data Vault at `http://localhost:3000/vault` to connect Google Drive).
 
 ### 2. Load the Chrome Extension
 1. Open Chrome and navigate to `chrome://extensions`
 2. Enable **Developer mode**
 3. Click **Load unpacked** and select the `extension/` folder
-4. Visit `http://localhost:3000/demo-portals` (or any live job/scholarship form) and click the **ApplyOS Copilot** icon in Chrome.
+4. Open any job/scholarship page, click **ApplyOS Copilot**, and verify Backend URL (`http://localhost:3000`).
 
 ---
 
-## Deploying to Google Cloud Run (Uses Google Cloud Credits)
-
-```bash
-cd web
-gcloud run deploy applyos \
-  --source . \
-  --region asia-south1 \
-  --allow-unauthenticated \
-  --set-env-vars "GEMINI_API_KEY=YOUR_KEY"
-```
-After deployment, paste your Cloud Run `https://...run.app` URL into the **ApplyOS Backend URL** box inside the Chrome Extension Side Panel.
-
----
-
-## Team Git Branch Workflow
-
-All developers collaborate using their dedicated feature branches and merge verified updates into `main`:
-- `main` — stable production & integration branch (pull from here)
+## Team Branches
+- `main` — stable integration branch
 - `dev-umair-rehman`
 - `dev-sim`
 - `dev-umar`
 - `dev-hozi-khan`
-
-```bash
-git checkout dev-your-name
-git pull origin main
-# make changes, test, and push
-git push origin dev-your-name
-```

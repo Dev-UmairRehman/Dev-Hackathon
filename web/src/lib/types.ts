@@ -80,7 +80,7 @@ export interface VaultDocument {
   name: string;
   mimeType: string;
   sizeBytes: number;
-  source: "upload" | "google_drive" | "voice_intake" | "demo_seed";
+  source: "upload" | "google_drive" | "voice_intake";
   driveFileId?: string;
   category: "resume" | "transcript" | "certificate" | "experience_letter" | "portfolio" | "identity" | "other";
   extractedText: string;
