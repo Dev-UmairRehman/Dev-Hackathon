@@ -15,7 +15,7 @@ const CAPABILITY_RULES: Array<{ match: RegExp; capability: DomainCapability }> =
       mode: "copilot_only",
       automationAllowed: false,
       reason:
-        "LinkedIn User Agreement restricts automated scraping and third-party auto-submission. ApplyOS switches to Safe Copilot mode: extracts visible job info and gives copy-ready tailored answers for manual submission.",
+        "LinkedIn User Agreement restricts automated scraping and third-party auto-submission. AutoApply AI switches to Safe Copilot mode: extracts visible job info and gives copy-ready tailored answers for manual submission.",
     },
   },
   {
@@ -25,7 +25,7 @@ const CAPABILITY_RULES: Array<{ match: RegExp; capability: DomainCapability }> =
       mode: "human_assisted",
       automationAllowed: false,
       reason:
-        "Strict anti-bot / Cloudflare gates detected. ApplyOS prepares tailored answers & cover letter in Copilot mode while user handles verification and submission.",
+        "Strict anti-bot / Cloudflare gates detected. AutoApply AI prepares tailored answers & cover letter in Copilot mode while user handles verification and submission.",
     },
   },
   {
@@ -70,7 +70,7 @@ export function detectDomainCapability(urlString: string): DomainCapability {
       mode: "human_assisted",
       automationAllowed: true,
       reason:
-        "Public/external form — ApplyOS maps permitted fields dynamically and pauses for human review, login, or CAPTCHA.",
+        "Public/external form — AutoApply AI maps permitted fields dynamically and pauses for human review, login, or CAPTCHA.",
     };
   } catch {
     return {
@@ -211,7 +211,7 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
       redirect: "follow",
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; ApplyOS-Opportunity-Analyzer/1.0; +https://applyos.dev)",
+          "Mozilla/5.0 (compatible; AutoApply-AI-Opportunity-Analyzer/1.0; +https://applyos-agent.vercel.app)",
         Accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
       },
     });
@@ -255,7 +255,7 @@ export async function safeFetchPublicOpportunity(urlString: string): Promise<Fet
         applyUrl,
         capability,
         error:
-          "Target page appears gated by CAPTCHA, login, or client-side protection. Paste the listing text or upload a screenshot, or open it with the ApplyOS Chrome Extension.",
+          "Target page appears gated by CAPTCHA, login, or client-side protection. Paste the listing text or upload a screenshot, or open it with the AutoApply AI Chrome Extension.",
       };
     }
 

@@ -280,8 +280,8 @@ export async function runDynamicFormCopilotAgent(input: {
       matchNote: string;
       mappings: MappedFormField[];
     }>({
-      systemInstruction: `You are the ApplyOS Dynamic Form Intelligence Agent inside the user's browser Copilot.
-Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and Smart Application Memory.
+      systemInstruction: `You are the AutoApply AI Dynamic Form Intelligence Agent inside the user's browser Copilot.
+Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and uploaded Google Drive Vault documents.
 STRICT RULES:
 1. Preserve exact \`id\` for every field.
 2. For \`select\` / \`radio\` fields with \`options\`, output a \`value\` that EXACTLY matches one of the provided \`options\`.

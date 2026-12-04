@@ -39,7 +39,7 @@ export function Sidebar() {
           <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center shadow-sm shadow-indigo-500/25">
             <Bot className="h-5 w-5 text-white" />
           </div>
-          <div className="font-bold text-base tracking-tight text-slate-900">ApplyOS</div>
+          <div className="font-bold text-base tracking-tight text-slate-900">AutoApply AI</div>
         </div>
 
         <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">

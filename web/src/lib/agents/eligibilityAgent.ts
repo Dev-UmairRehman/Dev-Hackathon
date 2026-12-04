@@ -184,7 +184,7 @@ export async function runEligibilityAnalysisAgent(input: {
   screenshotMimeType?: string;
   profile: UserProfile;
 }): Promise<{ opportunity: Opportunity; mode: "gemini" | "fallback"; modelUsed: string }> {
-  const capability = detectDomainCapability(input.url || "https://applyos.local");
+  const capability = detectDomainCapability(input.url || "https://autoapply-ai.local");
   const now = new Date().toISOString();
 
   if (!isGeminiConfigured()) {
@@ -192,7 +192,7 @@ export async function runEligibilityAnalysisAgent(input: {
   }
 
   const contents: Array<string | Part> = [
-    `You are the ApplyOS Opportunity Intelligence & Eligibility Agent.
+    `You are the AutoApply AI Opportunity Intelligence & Eligibility Agent.
 Analyze the opportunity listing below (from URL text and/or screenshot) against the user's VERIFIED profile.
 RULES:
 1. Extract every clear eligibility requirement (education, CGPA, skills, experience years, nationality/location, documents).
@@ -445,7 +445,7 @@ export async function runApplicationPreparationAgent(input: {
       answers: PreparedFieldAnswer[];
       attachedDocuments: string[];
     }>({
-      systemInstruction: `You are the ApplyOS Application Preparation Agent.
+      systemInstruction: `You are the AutoApply AI Application Preparation Agent.
 Prepare a complete, evidence-grounded application package for HUMAN REVIEW (never auto-submit).
 RULES:
 1. Reuse matching answers from Smart Application Memory when relevant (\`source: "smart_memory"\`).
@@ -581,7 +581,7 @@ export async function runTailorCvAgent(input: {
 
   try {
     const { data, modelUsed } = await generateStructuredJson<{ tailoredCv: string }>({
-      systemInstruction: `You are the ApplyOS Tailored Resume & Dossier Agent.
+      systemInstruction: `You are the AutoApply AI Tailored Resume & Dossier Agent.
 Generate a clean, ATS-friendly plain-text resume tailored specifically for the target job/scholarship below.
 STRICT ANTI-HALLUCINATION RULES:
 1. Use ONLY verified facts, companies, dates, degrees, CGPA, projects, and skills present in the candidate's Verified Profile.
@@ -688,7 +688,7 @@ export async function runBatchRescoreAgent(input: {
         requirements: RequirementCheck[];
       }>;
     }>({
-      systemInstruction: `You are the ApplyOS Real-Time Eligibility Re-Scoring Agent.
+      systemInstruction: `You are the AutoApply AI Real-Time Eligibility Re-Scoring Agent.
 Re-evaluate each listed opportunity strictly against the candidate's CURRENT profile (which the user may have just edited in real time).
 RULES:
 1. Keep exact \`id\` for every opportunity.

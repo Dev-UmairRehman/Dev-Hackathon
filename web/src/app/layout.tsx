@@ -3,7 +3,7 @@ import "./globals.css";
 import { Sidebar } from "@/components/Sidebar";
 
 export const metadata: Metadata = {
-  title: "ApplyOS — Universal Personal Application Agent",
+  title: "AutoApply AI — Universal Personal Application Agent",
   description:
     "AI-powered Personal Application Agent that connects your Google Drive, analyzes job & scholarship links, tailors applications, and fills forms dynamically.",
 };

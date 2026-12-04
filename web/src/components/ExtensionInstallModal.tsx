@@ -126,7 +126,7 @@ export function ExtensionInstallModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Add ApplyOS Copilot to Chrome
+                Add AutoApply AI Copilot to Chrome
               </h3>
               <p className="text-xs text-slate-600">
                 Auto-pairs with your Google Drive session and fills forms dynamically on any website.
@@ -228,7 +228,7 @@ export function ExtensionInstallModal({
             </li>
             <li className="space-y-1.5">
               <span>
-                Open any job or scholarship page, click the <strong>ApplyOS Copilot</strong> icon, and verify Backend URL:
+                Open any job or scholarship page, click the <strong>AutoApply AI Copilot</strong> icon, and verify Backend URL:
               </span>
               <div className="flex items-center gap-2 mt-1">
                 <code className="flex-1 rounded bg-white border border-slate-200 px-2.5 py-1 text-[11px] text-emerald-700">

@@ -110,7 +110,7 @@ export default function OpportunitiesPage() {
             domain: data.capability?.domain,
             reason:
               data.error ||
-              "This website cannot be scraped automatically. Use the ApplyOS Chrome Extension inside your open tab.",
+              "This website cannot be scraped automatically. Use the AutoApply AI Chrome Extension inside your open tab.",
           });
         } else {
           setStatusMsg(data.error || "Could not fetch URL automatically.");
@@ -257,7 +257,7 @@ export default function OpportunitiesPage() {
                 {blockedPrompt.reason}
               </p>
               <p className="text-xs text-slate-700">
-                Add or open the <strong>ApplyOS Chrome Extension</strong> directly inside your open browser tab (or paste the description / attach a screenshot below).
+                Add or open the <strong>AutoApply AI Chrome Extension</strong> directly inside your open browser tab (or paste the description / attach a screenshot below).
               </p>
             </div>
           </div>
@@ -469,7 +469,7 @@ export default function OpportunitiesPage() {
                     </div>
                     <p>
                       Please upload{" "}
-                      <strong>{selected.missingRequiredUploads.join(", ")}</strong> to your Google Drive and sync Data Vault so ApplyOS can fetch and attach it.
+                      <strong>{selected.missingRequiredUploads.join(", ")}</strong> to your Google Drive and sync Data Vault so AutoApply AI can fetch and attach it.
                     </p>
                     <Link
                       href="/vault"

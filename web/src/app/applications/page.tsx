@@ -179,7 +179,7 @@ export default function ApplicationsPage() {
                   </div>
                   <p>
                     This application requires{" "}
-                    <strong>{selected.missingRequiredUploads.join(", ")}</strong>, which was not found in your synced Google Drive. Please upload it to your Google Drive and sync Data Vault so ApplyOS can attach it automatically.
+                    <strong>{selected.missingRequiredUploads.join(", ")}</strong>, which was not found in your synced Google Drive. Please upload it to your Google Drive and sync Data Vault so AutoApply AI can attach it automatically.
                   </p>
                   <Link
                     href="/vault"
@@ -205,7 +205,7 @@ export default function ApplicationsPage() {
                     LinkedIn Safe Copilot Mode Active
                   </div>
                   <p className="text-violet-800 leading-relaxed">
-                    To protect your LinkedIn account, ApplyOS never clicks Easy Apply automatically. Use your Tailored CV and prepared answers below (or open the ApplyOS Chrome Extension inside LinkedIn), submit manually, then click <strong>Approve &amp; Mark Submitted</strong>.
+                    To protect your LinkedIn account, AutoApply AI never clicks Easy Apply automatically. Use your Tailored CV and prepared answers below (or open the AutoApply AI Chrome Extension inside LinkedIn), submit manually, then click <strong>Approve &amp; Mark Submitted</strong>.
                   </p>
                 </div>
               )}

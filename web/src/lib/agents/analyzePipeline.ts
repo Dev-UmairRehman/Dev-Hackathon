@@ -94,7 +94,7 @@ function hasMatchingVaultUpload(
     );
   }
   if (/cover\s*letter|statement\s*of\s*purpose|sop|essay/i.test(req)) {
-    // ApplyOS generates cover letter & statement dynamically
+    // AutoApply AI generates cover letter & statement dynamically
     return true;
   }
 

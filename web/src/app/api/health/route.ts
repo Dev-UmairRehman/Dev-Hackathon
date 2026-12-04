@@ -7,7 +7,7 @@ export async function GET() {
   const googleDriveConfigured = await isGoogleDriveConfigured();
   return NextResponse.json({
     ok: true,
-    service: "ApplyOS Backend",
+    service: "AutoApply AI Backend",
     databaseBackend: getDatabaseBackend(),
     geminiConfigured: isGeminiConfigured(),
     googleDriveConfigured,

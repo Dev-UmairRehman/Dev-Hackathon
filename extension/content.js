@@ -249,7 +249,7 @@
         type: "select",
         required: cb.getAttribute("aria-required") === "true",
         options: [],
-        helperText: "Custom dropdown — ApplyOS will click and match option",
+        helperText: "Custom dropdown — AutoApply AI will click and match option",
         currentValue: cleanNodeText(cb),
         selectorHint: "[role='combobox']",
       });

@@ -199,7 +199,7 @@ export async function runProfileExtractionAgent(
   }
 
   const parts: Array<string | Part> = [
-    `You are the ApplyOS Profile & Evidence Extraction Agent.
+    `You are the AutoApply AI Profile & Evidence Extraction Agent.
 Analyze all provided user documents (CVs, transcripts, experience letters, certificates, voice transcripts) and synthesize ONE accurate, structured identity profile.
 STRICT GROUNDING RULES:
 1. NEVER invent qualifications, grades, dates, companies, or skills not supported by the documents.
@@ -351,7 +351,7 @@ export async function runVoiceProfileUpdateAgent(
       targetDomains?: string[];
     }>({
       systemInstruction:
-        "You are an inclusive, bilingual (English + Urdu / Roman Urdu) Accessibility Profile Assistant for ApplyOS. Understand spoken user updates and cleanly merge new verified skills, summary details, city, salary expectations, or domains without deleting existing facts.",
+        "You are an inclusive, bilingual (English + Urdu / Roman Urdu) Accessibility Profile Assistant for AutoApply AI. Understand spoken user updates and cleanly merge new verified skills, summary details, city, salary expectations, or domains without deleting existing facts.",
       contents: `Current Profile: ${JSON.stringify(currentProfile)}
 Spoken / Typed User Update (may be English, Urdu, or Roman Urdu):
 "${spokenText}"`,

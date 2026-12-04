@@ -140,7 +140,7 @@ async function inspectAllFrames(tabId) {
 
 inspectBtn.addEventListener("click", async () => {
   inspectBtn.disabled = true;
-  showStatus("Inspecting live page & embedded frames with ApplyOS Agent...");
+  showStatus("Inspecting live page & embedded frames with AutoApply AI Agent...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
   captchaBox.classList.add("hidden");
@@ -154,7 +154,7 @@ inspectBtn.addEventListener("click", async () => {
 
     if (lastInspection.loginRequired && lastInspection.fields.length === 0) {
       showStatus(
-        "Login screen detected (ApplyOS never reads passwords). Sign in inside this tab first, then click Inspect again."
+        "Login screen detected (AutoApply AI never reads passwords). Sign in inside this tab first, then click Inspect again."
       );
       return;
     }
@@ -190,7 +190,7 @@ inspectBtn.addEventListener("click", async () => {
     }
     if (lastInspection.captchaDetected) {
       warnings.push(
-        "Human Verification / CAPTCHA detected — ApplyOS will fill permitted fields and pause so you complete verification manually."
+        "Human Verification / CAPTCHA detected — AutoApply AI will fill permitted fields and pause so you complete verification manually."
       );
     }
     if (lastInspection.hasNextStep) {
@@ -288,7 +288,7 @@ async function runJobPageAnalysis(existingInspection) {
         value: app.coverLetter,
         source: "ai_generated",
         confidence: 0.9,
-        evidenceNote: "Saved to your ApplyOS Applications Queue",
+        evidenceNote: "Saved to your AutoApply AI Applications Queue",
         action: "ask_user",
       },
       ...(app.tailoredCv
@@ -529,11 +529,11 @@ logBtn.addEventListener("click", async () => {
         fieldsCompleted: answers.length,
         unverifiedCount: Math.max(0, (lastResponse.mappings || []).length - answers.length),
         answers,
-        notes: "Submitted via ApplyOS Chrome Extension Copilot after human review.",
+        notes: "Submitted via AutoApply AI Chrome Extension Copilot after human review.",
       }),
     });
     if (!res.ok) throw new Error("Failed to log submission");
-    showStatus("Approved submission logged to ApplyOS Dashboard & synced to Smart Memory!");
+    showStatus("Approved submission logged to AutoApply AI Applications!");
   } catch (err) {
     showStatus(`Log error: ${err instanceof Error ? err.message : String(err)}`);
   } finally {

@@ -1,4 +1,4 @@
--- ApplyOS Supabase PostgreSQL Schema
+-- AutoApply AI Supabase PostgreSQL Schema
 
 CREATE TABLE IF NOT EXISTS profiles (
   id TEXT PRIMARY KEY,

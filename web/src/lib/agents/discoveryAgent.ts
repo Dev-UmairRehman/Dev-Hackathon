@@ -200,7 +200,7 @@ function fallbackRankListings(
         requiredDocuments: ["CV / Resume"],
         detectedQuestions: ["Full Name", "Email", "Why are you a strong fit?"],
         capabilityMode: "human_assisted" as const,
-        capabilityNote: "External portal — open form or use ApplyOS Chrome Extension.",
+        capabilityNote: "External portal — open form or use AutoApply AI Chrome Extension.",
         createdAt: now,
       };
     })

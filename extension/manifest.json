@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "ApplyOS Copilot — AI Application Agent",
+  "name": "AutoApply AI Copilot — AI Application Agent",
   "version": "1.0.1",
-  "description": "Auto-pairs with ApplyOS, inspects live job & scholarship forms, maps your verified Vault profile via Gemini, and assists with human-reviewed autofill.",
+  "description": "Auto-pairs with AutoApply AI, inspects live job & scholarship forms, maps your verified Google Drive Vault profile via Gemini, and assists with human-reviewed autofill.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -31,7 +31,7 @@
     }
   ],
   "action": {
-    "default_title": "Open ApplyOS Copilot"
+    "default_title": "Open AutoApply AI Copilot"
   },
   "side_panel": {
     "default_path": "sidepanel.html"
