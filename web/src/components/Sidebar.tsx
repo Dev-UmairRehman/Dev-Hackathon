@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bot,
   CheckCircle2,
   CheckSquare,
   Compass,
@@ -12,6 +11,7 @@ import {
   LayoutDashboard,
   Puzzle,
 } from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
 import {
   ExtensionInstallModal,
   triggerAddExtension,
@@ -34,12 +34,11 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/90 backdrop-blur">
-        <div className="p-5 flex items-center gap-3 border-b border-slate-200">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center shadow-sm shadow-indigo-500/25">
-            <Bot className="h-5 w-5 text-white" />
-          </div>
-          <div className="font-bold text-base tracking-tight text-slate-900">AutoApply AI</div>
+      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#e4dfd3] bg-[#f7f5f0]/95 backdrop-blur">
+        <div className="p-5 border-b border-[#e4dfd3]">
+          <Link href="/" className="inline-block">
+            <BrandLogo />
+          </Link>
         </div>
 
         <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
@@ -53,33 +52,37 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
                   active
-                    ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/25"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200"
+                    ? "bg-[#315c4c] text-[#f7f5f0] font-semibold shadow-xs"
+                    : "text-[#6f7a74] hover:text-[#171717] hover:bg-[#efebe1]/75"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
+                {active && (
+                  <span className="hidden lg:inline-block ml-auto h-1.5 w-1.5 rounded-full bg-[#c8a96b]" />
+                )}
               </Link>
             );
           })}
         </nav>
 
-        <div className="hidden lg:block px-3 mt-2">
+        <div className="hidden lg:block px-3 mt-3">
           <button
             type="button"
             onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
-            className={`w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border text-xs font-semibold transition cursor-pointer ${
               extConnected
-                ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-700"
-                : "bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700"
+                ? "bg-[#efebe1] border-[#315c4c]/35 text-[#14312a]"
+                : "bg-white border-[#d2cbba] hover:border-[#315c4c] text-[#171717] hover:text-[#315c4c]"
             }`}
           >
             {extConnected ? (
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#315c4c]" />
             ) : (
-              <Puzzle className="h-3.5 w-3.5" />
+              <Puzzle className="h-3.5 w-3.5 text-[#315c4c]" />
             )}
             {extConnected ? "Extension Connected" : "Chrome Extension"}
           </button>

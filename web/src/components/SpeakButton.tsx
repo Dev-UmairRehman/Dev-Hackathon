@@ -32,10 +32,10 @@ export function SpeakButton({
     <button
       type="button"
       onClick={toggleSpeak}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border cursor-pointer transition ${
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition ${
         speaking
-          ? "bg-violet-100 text-violet-700 border-violet-300"
-          : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+          ? "bg-[#315c4c] text-white border-[#315c4c]"
+          : "bg-white hover:border-[#315c4c] text-[#171717] hover:text-[#315c4c] border-[#d2cbba]"
       }`}
       aria-label={speaking ? "Stop reading aloud" : label}
     >

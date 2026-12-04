@@ -9,10 +9,22 @@
   <body>
     <header class="header">
       <div class="brand">
-        <div class="logo">A</div>
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20">
+            <path
+              d="M6.5 17.6 L12 6.4 L17.5 17.6"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="12" cy="14.7" r="2.1" fill="#c8a96b" />
+          </svg>
+        </div>
         <div>
-          <div class="title">AutoApply AI Copilot</div>
-          <div class="subtitle">Dynamic Form Intelligence · Human-Approved</div>
+          <div class="title">AutoApply AI</div>
+          <div class="subtitle">Form Automation Copilot</div>
         </div>
       </div>
       <span id="connBadge" class="badge">Ready</span>
@@ -37,7 +49,7 @@
         Inspect &amp; Map Current Page Form
       </button>
       <button id="analyzePageBtn" class="btn secondary full" style="margin-top: 6px;">
-        Analyze Job / Scholarship Page &amp; Save to Dashboard
+        Analyze Job / Scholarship Page &amp; Save
       </button>
     </section>
 
@@ -64,7 +76,7 @@
     <section id="fieldsContainer" class="fields-list"></section>
 
     <footer id="footerBar" class="footer hidden">
-      <button id="fillBtn" class="btn emerald full">Fill Permitted Fields on Page</button>
+      <button id="fillBtn" class="btn primary full">Fill Permitted Fields on Page</button>
       <button id="logBtn" class="btn secondary full">
         Approve &amp; Log Submission to Dashboard
       </button>

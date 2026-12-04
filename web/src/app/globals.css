@@ -1,14 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #ffffff;
-  --surface: #f8fafc;
-  --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --accent: #4f46e5;
-  --accent-2: #059669;
+  --color-ivory: #f7f5f0;
+  --color-shell: #efebe1;
+  --color-paper: #ffffff;
+  --color-forest: #315c4c;
+  --color-forest-ink: #14312a;
+  --color-gold: #c8a96b;
+  --color-gold-pale: #d9c29b;
+  --color-ink: #171717;
+  --color-muted: #6f7a74;
+  --color-faint: #9aa39d;
+  --color-line: #e4dfd3;
+  --color-line-strong: #d2cbba;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 html {
@@ -16,13 +22,35 @@ html {
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-forest);
+  color: var(--color-ivory);
+}
+
+.display {
+  font-variation-settings: "wdth" 84;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: 1.04;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 *:focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
 
@@ -31,9 +59,12 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: var(--color-ivory);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--color-line-strong);
   border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-forest);
 }

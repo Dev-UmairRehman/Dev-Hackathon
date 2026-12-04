@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  CheckCircle2,
   Cloud,
   Compass,
   FileCheck2,
@@ -72,10 +71,14 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-2 border-b border-[#e4dfd3]">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Dashboard</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <div className="eyebrow text-[#315c4c] mb-1">Overview</div>
+          <h1 className="display text-3xl text-[#171717]">
+            Dashboard
+            <span className="inline-block w-8 h-1 rounded-full bg-[#c8a96b] ml-3 align-middle opacity-85" />
+          </h1>
+          <p className="text-sm text-[#6f7a74] mt-1">
             {profile?.personal.fullName
               ? `Active Profile: ${profile.personal.fullName}`
               : driveConnected
@@ -84,17 +87,17 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
               health?.geminiConfigured
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-amber-50 text-amber-700 border-amber-200"
+                ? "bg-[#efebe1] text-[#14312a] border-[#315c4c]/30"
+                : "bg-[#f9f2e4] text-[#7c5c26] border-[#c8a96b]/50"
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                health?.geminiConfigured ? "bg-emerald-500" : "bg-amber-500"
+                health?.geminiConfigured ? "bg-[#315c4c]" : "bg-[#c8a96b]"
               }`}
             />
             {health?.geminiConfigured ? "Gemini Active" : "Gemini Key Missing"}
@@ -102,7 +105,7 @@ export default function DashboardPage() {
 
           <Link
             href="/vault"
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold text-xs shadow-sm shadow-indigo-500/20 transition"
+            className="px-5 py-2 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white font-semibold text-xs transition"
           >
             {profile?.personal.fullName ? "Edit Profile / Vault" : "Setup Profile"}
           </Link>
@@ -110,43 +113,49 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Google Drive</span>
-            <Cloud className="h-4 w-4 text-blue-600" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow text-[#6f7a74]">Google Drive</span>
+            <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
+              <Cloud className="h-4 w-4" />
+            </div>
           </div>
           <div
-            className={`mt-2 text-lg font-bold ${
-              driveConnected ? "text-emerald-600" : "text-slate-800"
+            className={`display mt-3 text-xl ${
+              driveConnected ? "text-[#315c4c]" : "text-[#171717]"
             }`}
           >
             {loading ? "—" : driveConnected ? "Connected" : "Not Connected"}
           </div>
-          <div className="text-xs text-slate-500 mt-1 truncate">
+          <div className="text-xs text-[#6f7a74] mt-1 truncate">
             {driveEmail || "Connect in Data Vault"}
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Vault Documents</span>
-            <FolderLock className="h-4 w-4 text-indigo-600" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow text-[#6f7a74]">Vault Docs</span>
+            <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
+              <FolderLock className="h-4 w-4" />
+            </div>
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
+          <div className="display mt-3 text-2xl text-[#171717]">
             {loading ? "—" : docs.length}
           </div>
-          <div className="text-xs text-slate-500 mt-1">{profile?.skills.length || 0} skills</div>
+          <div className="text-xs text-[#6f7a74] mt-1">{profile?.skills.length || 0} skills indexed</div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Opportunities</span>
-            <Compass className="h-4 w-4 text-violet-600" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow text-[#6f7a74]">Opportunities</span>
+            <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
+              <Compass className="h-4 w-4" />
+            </div>
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
+          <div className="display mt-3 text-2xl text-[#171717]">
             {loading ? "—" : opportunities.length}
           </div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xs text-[#6f7a74] mt-1">
             Avg match{" "}
             {opportunities.length
               ? Math.round(
@@ -157,50 +166,52 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-            <span>Applications</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow text-[#6f7a74]">Applications</span>
+            <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
           </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-600">
+          <div className="display mt-3 text-2xl text-[#315c4c]">
             {loading ? "—" : submitted.length}
           </div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xs text-[#6f7a74] mt-1">
             {pendingReview.length} pending approval
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-amber-500" />
+            <h2 className="text-sm font-semibold text-[#171717] flex items-center gap-2">
+              <FileCheck2 className="h-4 w-4 text-[#315c4c]" />
               Ready for Review
             </h2>
-            <Link href="/applications" className="text-xs font-medium text-indigo-600 hover:underline">
-              Open
+            <Link href="/applications" className="text-xs font-semibold text-[#315c4c] hover:underline">
+              Open →
             </Link>
           </div>
 
           {pendingReview.length === 0 ? (
-            <p className="text-xs text-slate-500">No applications awaiting review.</p>
+            <p className="text-xs text-[#6f7a74]">No applications awaiting review.</p>
           ) : (
             <div className="space-y-2.5">
               {pendingReview.map((app) => (
                 <div
                   key={app.id}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex items-center justify-between gap-4"
+                  className="rounded-xl bg-[#f7f5f0] border border-[#e4dfd3] p-3.5 flex items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">{app.title}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-sm font-semibold text-[#171717] truncate">{app.title}</div>
+                    <div className="text-xs text-[#6f7a74] mt-0.5">
                       {app.organization} · {app.matchScore}% match
                     </div>
                   </div>
                   <Link
                     href={`/applications?selected=${encodeURIComponent(app.id)}`}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 text-xs font-semibold"
+                    className="shrink-0 px-3.5 py-1.5 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold transition"
                   >
                     Review
                   </Link>
@@ -210,27 +221,29 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-4">
-            <Activity className="h-4 w-4 text-emerald-600" />
+        <div className="rounded-[16px] bg-white border border-[#e4dfd3] p-5">
+          <h2 className="text-sm font-semibold text-[#171717] flex items-center gap-2 mb-4">
+            <Activity className="h-4 w-4 text-[#315c4c]" />
             Recent Activity
           </h2>
           {logs.length === 0 ? (
-            <p className="text-xs text-slate-500">No activity yet.</p>
+            <p className="text-xs text-[#6f7a74]">No activity yet.</p>
           ) : (
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
               {logs.map((log, i) => (
                 <div
                   key={`${log.timestamp}-${i}`}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs"
+                  className="rounded-xl bg-[#f7f5f0] border border-[#e4dfd3] p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-indigo-700">{log.agent}</span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#315c4c]">
+                      {log.agent}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#9aa39d]">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div className="text-slate-700 mt-0.5">{log.action}</div>
+                  <div className="text-[#171717] mt-0.5">{log.action}</div>
                 </div>
               ))}
             </div>
