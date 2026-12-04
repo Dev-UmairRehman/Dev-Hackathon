@@ -595,6 +595,45 @@ export async function saveOpportunity(
   return opp;
 }
 
+export async function deleteOpportunity(id: string, explicitWs?: string): Promise<void> {
+  const ws = await getActiveWorkspaceId(explicitWs);
+  const scopedId = scopeKey(ws, id);
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
+    const pool = await ensurePgReady();
+    await pool.query("DELETE FROM opportunities WHERE id = $1", [scopedId]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`opportunities?id=eq.${encodeURIComponent(scopedId)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
+    return;
+  }
+  const db = getSqliteDb();
+  db.prepare("DELETE FROM opportunities WHERE id = ?").run(scopedId);
+}
+
+export async function clearOpportunities(explicitWs?: string): Promise<void> {
+  const ws = await getActiveWorkspaceId(explicitWs);
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
+    const pool = await ensurePgReady();
+    await pool.query("DELETE FROM opportunities WHERE id LIKE $1", [`${ws}::%`]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`opportunities?id=like.${encodeURIComponent(`${ws}::*`)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
+    return;
+  }
+  const db = getSqliteDb();
+  db.prepare("DELETE FROM opportunities WHERE id LIKE ?").run(`${ws}::%`);
+}
+
 export async function listApplications(explicitWs?: string): Promise<ApplicationRecord[]> {
   const ws = await getActiveWorkspaceId(explicitWs);
   const backend = await resolveBackend();

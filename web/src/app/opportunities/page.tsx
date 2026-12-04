@@ -13,6 +13,7 @@ import {
   Puzzle,
   Search,
   Sparkles,
+  Trash2,
   Wand2,
 } from "lucide-react";
 import {
@@ -165,42 +166,76 @@ export default function OpportunitiesPage() {
     reader.readAsDataURL(file);
   }
 
+  async function handleDeleteOpportunities(id?: string) {
+    setBusy(id ? `del_${id}` : "clear_opps");
+    try {
+      const res = await fetch(
+        id ? `/api/agent/discover?id=${encodeURIComponent(id)}` : "/api/agent/discover",
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        const list = (data.opportunities || []) as Opportunity[];
+        setOpportunities(list);
+        if (!id || selectedId === id) {
+          setSelectedId(list[0]?.id || null);
+        }
+        setStatusMsg(id ? "Removed opportunity." : "Cleared opportunities list.");
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const selected = opportunities.find((o) => o.id === selectedId) || opportunities[0] || null;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-bold text-white">Opportunities</h1>
-        <button
-          type="button"
-          disabled={busy === "rescore"}
-          onClick={async () => {
-            setBusy("rescore");
-            setStatusMsg(null);
-            try {
-              const res = await fetch("/api/agent/rescore", { method: "POST" });
-              const data = await res.json();
-              if (!res.ok) throw new Error(data.error);
-              setOpportunities(data.opportunities || []);
-              if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
-              setStatusMsg(
-                `Scored ${data.opportunities?.length || 0} opportunities against your profile (${data.modelUsed}).`
-              );
-            } catch (err) {
-              setStatusMsg(err instanceof Error ? err.message : "Re-score failed");
-            } finally {
-              setBusy(null);
-            }
-          }}
-          className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold cursor-pointer"
-        >
-          {busy === "rescore" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5" />
-          )}
-          Re-Score All
-        </button>
+        {opportunities.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => handleDeleteOpportunities()}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:border-rose-500/50 border border-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear List
+            </button>
+            <button
+              type="button"
+              disabled={busy === "rescore"}
+              onClick={async () => {
+                setBusy("rescore");
+                setStatusMsg(null);
+                try {
+                  const res = await fetch("/api/agent/rescore", { method: "POST" });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error);
+                  setOpportunities(data.opportunities || []);
+                  if (data.opportunities?.[0]) setSelectedId(data.opportunities[0].id);
+                  setStatusMsg(
+                    `Scored ${data.opportunities?.length || 0} opportunities against your profile (${data.modelUsed}).`
+                  );
+                } catch (err) {
+                  setStatusMsg(err instanceof Error ? err.message : "Re-score failed");
+                } finally {
+                  setBusy(null);
+                }
+              }}
+              className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold cursor-pointer"
+            >
+              {busy === "rescore" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Re-Score All
+            </button>
+          </div>
+        )}
       </div>
 
       {statusMsg && (
@@ -356,36 +391,63 @@ export default function OpportunitiesPage() {
       {/* Main Split View: Opportunity List + Eligibility Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-2 space-y-3">
-          {opportunities.map((opp) => (
-            <button
-              key={opp.id}
-              onClick={() => setSelectedId(opp.id)}
-              className={`w-full text-left rounded-2xl p-4 border transition cursor-pointer ${
-                selected?.id === opp.id
-                  ? "bg-sky-500/10 border-sky-500/40"
-                  : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-semibold text-sm text-white">{opp.title}</div>
-                <span
-                  className={`shrink-0 px-2 py-0.5 rounded-lg text-xs font-bold ${
-                    opp.matchScore >= 80
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : opp.matchScore >= 65
-                        ? "bg-amber-500/15 text-amber-300"
-                        : "bg-rose-500/15 text-rose-300"
-                  }`}
-                >
-                  {opp.matchScore}%
-                </span>
+          {opportunities.length === 0 ? (
+            <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 text-center text-xs text-slate-400">
+              No opportunities yet. Search live jobs or paste a job link above.
+            </div>
+          ) : (
+            opportunities.map((opp) => (
+              <div
+                key={opp.id}
+                onClick={() => setSelectedId(opp.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(opp.id);
+                  }
+                }}
+                className={`w-full text-left rounded-2xl p-4 border transition cursor-pointer ${
+                  selected?.id === opp.id
+                    ? "bg-sky-500/10 border-sky-500/40"
+                    : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-semibold text-sm text-white">{opp.title}</div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
+                        opp.matchScore >= 80
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : opp.matchScore >= 65
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-rose-500/15 text-rose-300"
+                      }`}
+                    >
+                      {opp.matchScore}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteOpportunities(opp.id);
+                      }}
+                      className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
+                      title="Remove opportunity"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="text-xs text-slate-400 mt-1">
+                  {opp.organization} · {opp.type.toUpperCase()} · {opp.workMode}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">{opp.compensationOrFunding}</div>
               </div>
-              <div className="text-xs text-slate-400 mt-1">
-                {opp.organization} · {opp.type.toUpperCase()} · {opp.workMode}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1">{opp.compensationOrFunding}</div>
-            </button>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="lg:col-span-3">

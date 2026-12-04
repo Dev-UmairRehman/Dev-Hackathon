@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { runOpportunityDiscoveryAgent } from "@/lib/agents/discoveryAgent";
 import { runBatchRescoreAgent } from "@/lib/agents/eligibilityAgent";
 import {
   getProfile,
@@ -16,26 +15,13 @@ export async function POST() {
     ]);
 
     if (existing.length === 0) {
-      const discovered = await runOpportunityDiscoveryAgent(
-        profile,
-        `Find opportunities matching ${profile.preferences.domains.join(", ") || profile.skills.slice(0, 4).join(", ")} for ${profile.personal.location || "Remote"}`,
-        4
+      return NextResponse.json(
+        {
+          error:
+            "No opportunities in your list yet. Search with role keywords or paste a job link first.",
+        },
+        { status: 400 }
       );
-      for (const opp of discovered.opportunities) {
-        await saveOpportunity(opp);
-      }
-      await logAgentStep({
-        agent: "Real-Time Profile Matcher",
-        action: `Matched ${discovered.opportunities.length} opportunities for ${profile.personal.fullName || "you"}`,
-        detail: `Discovered & scored live roles for your real-time profile (${discovered.modelUsed}).`,
-        timestamp: new Date().toISOString(),
-      });
-      return NextResponse.json({
-        ok: true,
-        opportunities: await listOpportunities(),
-        mode: discovered.mode,
-        modelUsed: discovered.modelUsed,
-      });
     }
 
     const rescore = await runBatchRescoreAgent({

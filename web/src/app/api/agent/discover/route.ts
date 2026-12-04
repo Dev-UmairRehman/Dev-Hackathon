@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runOpportunityDiscoveryAgent } from "@/lib/agents/discoveryAgent";
 import {
+  clearOpportunities,
+  deleteOpportunity,
   getProfile,
   listOpportunities,
   logAgentStep,
@@ -19,10 +21,28 @@ export async function POST(req: NextRequest) {
       count?: number;
     };
 
+    const missionPrompt = (body.missionPrompt || "").trim();
     const profile = await getProfile();
+    const hasProfileInfo =
+      profile.skills.length > 0 ||
+      profile.preferences.domains.length > 0 ||
+      profile.experience.length > 0 ||
+      profile.education.length > 0 ||
+      Boolean(profile.personal.summary.trim());
+
+    if (!missionPrompt && !hasProfileInfo) {
+      return NextResponse.json(
+        {
+          error:
+            "Enter a job role or keywords (e.g. React Developer), or complete your Data Vault profile first.",
+        },
+        { status: 400 }
+      );
+    }
+
     const result = await runOpportunityDiscoveryAgent(
       profile,
-      body.missionPrompt || "",
+      missionPrompt,
       Math.min(6, Math.max(2, body.count || 4))
     );
 
@@ -33,7 +53,7 @@ export async function POST(req: NextRequest) {
     await logAgentStep({
       agent: "Opportunity Discovery Agent",
       action: `Discovered ${result.opportunities.length} opportunities`,
-      detail: `Fetched ${result.liveSourceCount} live remote jobs from Remotive and ranked against verified profile (${result.modelUsed}).`,
+      detail: `Fetched ${result.liveSourceCount} live jobs and ranked against verified profile (${result.modelUsed}).`,
       timestamp: new Date().toISOString(),
     });
 
@@ -52,4 +72,14 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(req: NextRequest) {
+  const id = req.nextUrl.searchParams.get("id");
+  if (id) {
+    await deleteOpportunity(id);
+  } else {
+    await clearOpportunities();
+  }
+  return NextResponse.json({ ok: true, opportunities: await listOpportunities() });
 }
