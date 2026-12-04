@@ -146,6 +146,75 @@ async function fetchArbeitnowJobs(queryHint: string): Promise<LiveListing[]> {
   }
 }
 
+function fallbackRankListings(
+  liveListings: LiveListing[],
+  profile: UserProfile,
+  missionPrompt: string,
+  requestedCount: number,
+  modelUsed: string
+): {
+  opportunities: Opportunity[];
+  liveSourceCount: number;
+  mode: "fallback";
+  modelUsed: string;
+} {
+  const now = new Date().toISOString();
+  const profileTerms = Array.from(
+    new Set(
+      [
+        ...profile.skills,
+        ...profile.preferences.domains,
+        ...missionPrompt.split(/[^a-z0-9.+#]+/i),
+      ]
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length > 1)
+    )
+  );
+
+  const scored = liveListings
+    .map((j, idx) => {
+      const hay = `${j.title} ${j.organization} ${j.location} ${j.summary}`.toLowerCase();
+      const matched = profileTerms.filter((t) => hay.includes(t));
+      const matchScore = Math.min(94, Math.max(45, 52 + matched.length * 9));
+      const recommendation: Opportunity["recommendation"] =
+        matchScore >= 78 ? "apply_now" : matchScore >= 60 ? "verify_gaps" : "low_fit";
+
+      return {
+        id: `opp_live_${Date.now()}_${idx}`,
+        title: j.title,
+        organization: j.organization,
+        type: "job" as const,
+        location: j.location,
+        workMode: j.workMode,
+        compensationOrFunding: j.salary,
+        deadline: "Rolling",
+        url: j.url,
+        domain: j.domain,
+        description: j.summary,
+        matchScore,
+        matchSummary: matched.length
+          ? `Matched ${matched.length} keywords/skills (${matched.slice(0, 6).join(", ")}).`
+          : "Live listing fetched from public job feed — review requirements before applying.",
+        recommendation,
+        requirements: [],
+        requiredDocuments: ["CV / Resume"],
+        detectedQuestions: ["Full Name", "Email", "Why are you a strong fit?"],
+        capabilityMode: "human_assisted" as const,
+        capabilityNote: "External portal — open form or use ApplyOS Chrome Extension.",
+        createdAt: now,
+      };
+    })
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, requestedCount);
+
+  return {
+    opportunities: scored,
+    liveSourceCount: liveListings.length,
+    mode: "fallback",
+    modelUsed,
+  };
+}
+
 export async function runOpportunityDiscoveryAgent(
   profile: UserProfile,
   missionPrompt: string,
@@ -176,44 +245,24 @@ export async function runOpportunityDiscoveryAgent(
   }
 
   if (!isGeminiConfigured()) {
-    const mapped: Opportunity[] = liveListings.slice(0, requestedCount).map((j, idx) => ({
-      id: `opp_live_${Date.now()}_${idx}`,
-      title: j.title,
-      organization: j.organization,
-      type: "job",
-      location: j.location,
-      workMode: j.workMode,
-      compensationOrFunding: j.salary,
-      deadline: "Rolling",
-      url: j.url,
-      domain: j.domain,
-      description: j.summary,
-      matchScore: 70,
-      matchSummary: "Live listing fetched from public job feed.",
-      recommendation: "verify_gaps",
-      requirements: [],
-      requiredDocuments: ["CV / Resume"],
-      detectedQuestions: ["Full Name", "Email", "Why are you a strong fit?"],
-      capabilityMode: "human_assisted",
-      capabilityNote: "External portal — use ApplyOS Chrome Extension on target page.",
-      createdAt: now,
-    }));
-    return {
-      opportunities: mapped,
-      liveSourceCount: liveListings.length,
-      mode: "fallback",
-      modelUsed: "offline-matcher",
-    };
+    return fallbackRankListings(
+      liveListings,
+      profile,
+      missionPrompt,
+      requestedCount,
+      "offline-matcher"
+    );
   }
 
-  const { data, modelUsed } = await generateStructuredJson<{
-    opportunities: Array<Omit<Opportunity, "id" | "requirements" | "createdAt">>;
-  }>({
-    systemInstruction: `Select and rank up to ${requestedCount} REAL listings from \`liveListings\` that best match the candidate's profile and mission.
+  try {
+    const { data, modelUsed } = await generateStructuredJson<{
+      opportunities: Array<Omit<Opportunity, "id" | "requirements" | "createdAt">>;
+    }>({
+      systemInstruction: `Select and rank up to ${requestedCount} REAL listings from \`liveListings\` that best match the candidate's profile and mission.
 RULES:
 1. ONLY use listings provided in \`liveListings\`, preserving their EXACT \`url\`, \`title\`, \`organization\`, and \`domain\`. Do NOT invent any job or URL.
 2. Score \`matchScore\` (0-100) honestly against the candidate's actual skills, experience, education, and location.`,
-    contents: `Profile:
+      contents: `Profile:
 ${JSON.stringify({
   personal: profile.personal,
   education: profile.education,
@@ -226,37 +275,58 @@ Mission: "${missionPrompt || "Best matches for my current profile"}"
 
 liveListings:
 ${JSON.stringify(liveListings)}`,
-    responseJsonSchema: DISCOVERY_SCHEMA,
-    temperature: 0.15,
-  });
+      responseJsonSchema: DISCOVERY_SCHEMA,
+      temperature: 0.15,
+    });
 
-  const opportunities: Opportunity[] = (data.opportunities || []).map((opp, idx) => ({
-    ...opp,
-    id: `opp_${Date.now()}_${idx}`,
-    type: (["job", "scholarship", "internship", "grant", "fellowship", "admission"].includes(opp.type)
-      ? opp.type
-      : "job") as Opportunity["type"],
-    workMode: (["remote", "hybrid", "onsite"].includes(opp.workMode)
-      ? opp.workMode
-      : "remote") as Opportunity["workMode"],
-    recommendation: (["apply_now", "verify_gaps", "low_fit"].includes(opp.recommendation)
-      ? opp.recommendation
-      : opp.matchScore >= 80
-        ? "apply_now"
-        : "verify_gaps") as Opportunity["recommendation"],
-    capabilityMode: (["autofill_supported", "human_assisted", "copilot_only"].includes(
-      opp.capabilityMode
-    )
-      ? opp.capabilityMode
-      : "human_assisted") as Opportunity["capabilityMode"],
-    requirements: [],
-    createdAt: now,
-  }));
+    const urlMap = new Map(liveListings.map((j) => [j.url, j]));
 
-  return {
-    opportunities,
-    liveSourceCount: liveListings.length,
-    mode: "gemini",
-    modelUsed,
-  };
+    const opportunities: Opportunity[] = (data.opportunities || [])
+      .slice(0, requestedCount)
+      .map((opp, idx) => {
+        const liveSource = urlMap.get(opp.url);
+        return {
+          ...opp,
+          id: `opp_${Date.now()}_${idx}`,
+          title: liveSource?.title || opp.title,
+          organization: liveSource?.organization || opp.organization,
+          url: liveSource?.url || opp.url,
+          domain: liveSource?.domain || opp.domain,
+          type: (["job", "scholarship", "internship", "grant", "fellowship", "admission"].includes(opp.type)
+            ? opp.type
+            : "job") as Opportunity["type"],
+          workMode: (["remote", "hybrid", "onsite"].includes(opp.workMode)
+            ? opp.workMode
+            : "remote") as Opportunity["workMode"],
+          matchScore: Math.max(0, Math.min(100, opp.matchScore)),
+          recommendation: (["apply_now", "verify_gaps", "low_fit"].includes(opp.recommendation)
+            ? opp.recommendation
+            : opp.matchScore >= 80
+              ? "apply_now"
+              : "verify_gaps") as Opportunity["recommendation"],
+          capabilityMode: (["autofill_supported", "human_assisted", "copilot_only"].includes(
+            opp.capabilityMode
+          )
+            ? opp.capabilityMode
+            : "human_assisted") as Opportunity["capabilityMode"],
+          requirements: [],
+          createdAt: now,
+        };
+      });
+
+    return {
+      opportunities,
+      liveSourceCount: liveListings.length,
+      mode: "gemini",
+      modelUsed,
+    };
+  } catch {
+    return fallbackRankListings(
+      liveListings,
+      profile,
+      missionPrompt,
+      requestedCount,
+      "fallback-matcher"
+    );
+  }
 }

@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runApplicationPreparationAgent } from "@/lib/agents/eligibilityAgent";
-import {
-  getProfile,
-  listDocuments,
-  listOpportunities,
-  listSmartMemory,
-  logAgentStep,
-  saveApplication,
-} from "@/lib/db";
+import { prepareAndTailorForOpportunity } from "@/lib/agents/analyzePipeline";
+import { listOpportunities } from "@/lib/db";
 import type { Opportunity } from "@/lib/types";
 
 export async function OPTIONS() {
@@ -29,31 +22,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Opportunity not found" }, { status: 404 });
     }
 
-    const [profile, memory, docs] = await Promise.all([
-      getProfile(),
-      listSmartMemory(),
-      listDocuments(),
-    ]);
-
-    const result = await runApplicationPreparationAgent({
-      opportunity,
-      profile,
-      memory,
-      availableDocNames: docs.map((d) => d.name),
-    });
-
-    const saved = await saveApplication(result.application);
-
-    await logAgentStep({
-      agent: "Application Preparation Agent",
-      action: `Prepared ${saved.title}`,
-      detail: `Completed ${saved.fieldsCompleted}/${saved.fieldsTotal} answers, awaiting human approval (${result.modelUsed}).`,
-      timestamp: new Date().toISOString(),
-    });
+    const result = await prepareAndTailorForOpportunity(opportunity);
 
     return NextResponse.json({
       ok: true,
-      application: saved,
+      application: result.application,
       mode: result.mode,
       modelUsed: result.modelUsed,
     });

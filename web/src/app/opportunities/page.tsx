@@ -82,13 +82,13 @@ export default function OpportunitiesPage() {
     }
   }
 
-  async function handleAnalyzeListing() {
+  async function submitLinkPipeline(endpoint: "analyze" | "apply-link") {
     if (!urlInput.trim() && !rawTextInput.trim() && !screenshot) return;
-    setBusy("analyze");
+    setBusy(endpoint);
     setStatusMsg(null);
     setBlockedPrompt(null);
     try {
-      const res = await fetch("/api/agent/analyze", {
+      const res = await fetch(`/api/agent/${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -115,6 +115,10 @@ export default function OpportunitiesPage() {
       }
       setOpportunities((prev) => [data.opportunity, ...prev]);
       setSelectedId(data.opportunity.id);
+      if (endpoint === "apply-link" && data.application?.id) {
+        router.push(`/applications?selected=${encodeURIComponent(data.application.id)}`);
+        return;
+      }
       setStatusMsg(
         `Eligibility Agent scored "${data.opportunity.title}" at ${data.opportunity.matchScore}% (${data.modelUsed}).`
       );
@@ -136,7 +140,10 @@ export default function OpportunitiesPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      router.push("/applications");
+      const nextUrl = data.application?.id
+        ? `/applications?selected=${encodeURIComponent(data.application.id)}`
+        : "/applications";
+      router.push(nextUrl);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Preparation failed");
     } finally {
@@ -314,18 +321,32 @@ export default function OpportunitiesPage() {
               <span>{screenshot ? screenshot.name : "Attach Screenshot (VLM)"}</span>
               <input type="file" accept="image/*" onChange={handleScreenshotPick} className="hidden" />
             </label>
-            <button
-              onClick={handleAnalyzeListing}
-              disabled={busy === "analyze"}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
-            >
-              {busy === "analyze" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Wand2 className="h-3.5 w-3.5" />
-              )}
-              Analyze Eligibility
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => submitLinkPipeline("analyze")}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer"
+              >
+                {busy === "analyze" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Wand2 className="h-3.5 w-3.5 text-sky-400" />
+                )}
+                Analyze Link
+              </button>
+              <button
+                onClick={() => submitLinkPipeline("apply-link")}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
+              >
+                {busy === "apply-link" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                Prepare &amp; Apply Now
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -105,6 +105,87 @@ const PROFILE_SCHEMA = {
 
 type ExtractedProfilePayload = Omit<UserProfile, "id" | "preferences" | "updatedAt">;
 
+const KNOWN_SKILLS = [
+  "Python", "TypeScript", "JavaScript", "React", "Next.js", "Node.js", "FastAPI",
+  "Django", "Flask", "PostgreSQL", "Supabase", "MongoDB", "Docker", "Kubernetes",
+  "AWS", "GCP", "Azure", "SQL", "Git", "Tailwind CSS", "Java", "C++", "Go",
+  "Machine Learning", "Deep Learning", "Data Science", "NLP", "PyTorch", "TensorFlow",
+  "REST API", "GraphQL", "HTML", "CSS", "Linux",
+];
+
+function fallbackProfileExtraction(
+  documents: VaultDocument[],
+  currentProfile: UserProfile,
+  modelUsed: string
+): { profile: UserProfile; mode: "fallback"; modelUsed: string } {
+  const mergedText = documents.map((d) => `--- ${d.name} ---\n${d.extractedText}`).join("\n\n");
+  const primaryDoc = documents[0];
+  const emailMatch = mergedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const phoneMatch = mergedText.match(/(\+?\d[\d\s()-]{8,16}\d)/);
+  const linkedinMatch = mergedText.match(/https?:\/\/(?:www\.)?linkedin\.com\/in\/[^\s,;)]+/i);
+  const githubMatch = mergedText.match(/https?:\/\/(?:www\.)?github\.com\/[^\s,;)]+/i);
+  const cgpaMatch = mergedText.match(/(?:CGPA|GPA)[:\s]+([0-9.]+(?:\s*\/\s*[0-9.]+)?)/i);
+  const firstLineName = primaryDoc?.extractedText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l && !l.startsWith("[") && l.length < 50);
+
+  const lower = mergedText.toLowerCase();
+  const matchedSkills = KNOWN_SKILLS.filter((skill) => lower.includes(skill.toLowerCase()));
+  const mergedSkills = Array.from(new Set([...currentProfile.skills, ...matchedSkills]));
+
+  const citations = [
+    ...currentProfile.citations,
+    ...(emailMatch
+      ? [
+          {
+            field: "personal.email",
+            value: emailMatch[0],
+            sourceDocId: primaryDoc.id,
+            sourceDocName: primaryDoc.name,
+            excerpt: emailMatch[0],
+            confidence: "verified" as const,
+          },
+        ]
+      : []),
+    ...(cgpaMatch
+      ? [
+          {
+            field: "education.cgpaOrGrade",
+            value: cgpaMatch[1],
+            sourceDocId: primaryDoc.id,
+            sourceDocName: primaryDoc.name,
+            excerpt: cgpaMatch[0],
+            confidence: "verified" as const,
+          },
+        ]
+      : []),
+  ];
+
+  const updated: UserProfile = {
+    ...currentProfile,
+    personal: {
+      ...currentProfile.personal,
+      fullName: currentProfile.personal.fullName || firstLineName || "",
+      email: emailMatch?.[0] || currentProfile.personal.email,
+      phone: phoneMatch?.[0]?.trim() || currentProfile.personal.phone,
+      linkedinUrl: linkedinMatch?.[0] || currentProfile.personal.linkedinUrl,
+      githubUrl: githubMatch?.[0] || currentProfile.personal.githubUrl,
+      summary:
+        currentProfile.personal.summary ||
+        mergedText.replace(/\s+/g, " ").trim().slice(0, 320),
+    },
+    skills: mergedSkills,
+    citations,
+    missingInfoWarnings: [
+      `Extracted in deterministic parser mode (${modelUsed}) — review details in editor.`,
+    ],
+    updatedAt: new Date().toISOString(),
+  };
+
+  return { profile: updated, mode: "fallback", modelUsed };
+}
+
 export async function runProfileExtractionAgent(
   documents: VaultDocument[],
   currentProfile: UserProfile
@@ -114,45 +195,7 @@ export async function runProfileExtractionAgent(
   }
 
   if (!isGeminiConfigured()) {
-    // Deterministic fallback extraction from plain text when Gemini API key is unset
-    const mergedText = documents.map((d) => `--- ${d.name} ---\n${d.extractedText}`).join("\n\n");
-    const emailMatch = mergedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    const phoneMatch = mergedText.match(/(\+?\d[\d\s-]{8,15}\d)/);
-    const cgpaMatch = mergedText.match(/(?:CGPA|GPA)[:\s]+([0-9.]+(?:\s*\/\s*[0-9.]+)?)/i);
-    const firstLineName = documents[0]?.extractedText.split("\n")[0]?.trim();
-
-    const updated: UserProfile = {
-      ...currentProfile,
-      personal: {
-        ...currentProfile.personal,
-        fullName: currentProfile.personal.fullName || (firstLineName && firstLineName.length < 50 ? firstLineName : "Candidate"),
-        email: emailMatch?.[0] || currentProfile.personal.email,
-        phone: phoneMatch?.[0] || currentProfile.personal.phone,
-        summary:
-          currentProfile.personal.summary ||
-          mergedText.slice(0, 280).replace(/\s+/g, " ").trim(),
-      },
-      citations: [
-        ...currentProfile.citations,
-        ...(cgpaMatch
-          ? [
-              {
-                field: "education.cgpaOrGrade",
-                value: cgpaMatch[1],
-                sourceDocId: documents[0].id,
-                sourceDocName: documents[0].name,
-                excerpt: cgpaMatch[0],
-                confidence: "verified" as const,
-              },
-            ]
-          : []),
-      ],
-      missingInfoWarnings: [
-        "Running in offline parser mode — set GEMINI_API_KEY for full multimodal PDF/image & deep profile synthesis.",
-      ],
-      updatedAt: new Date().toISOString(),
-    };
-    return { profile: updated, mode: "fallback", modelUsed: "offline-parser" };
+    return fallbackProfileExtraction(documents, currentProfile, "offline-parser");
   }
 
   const parts: Array<string | Part> = [
@@ -187,50 +230,87 @@ Documents Inventory:`,
     }
   }
 
-  const { data, modelUsed } = await generateStructuredJson<ExtractedProfilePayload>({
-    systemInstruction:
-      "Extract strictly verified candidate identity data with exact document citations. Output valid JSON matching the schema.",
-    contents: parts,
-    responseJsonSchema: PROFILE_SCHEMA,
-    temperature: 0.1,
-  });
+  try {
+    const { data, modelUsed } = await generateStructuredJson<ExtractedProfilePayload>({
+      systemInstruction:
+        "Extract strictly verified candidate identity data with exact document citations. Output valid JSON matching the schema.",
+      contents: parts,
+      responseJsonSchema: PROFILE_SCHEMA,
+      temperature: 0.1,
+    });
 
-  const normalizedCitations = (data.citations || []).map((c) => ({
-    ...c,
-    confidence:
-      c.confidence === "verified" || c.confidence === "inferred" || c.confidence === "missing"
-        ? c.confidence
-        : ("verified" as const),
-  }));
+    const normalizedCitations = (data.citations || []).map((c) => ({
+      ...c,
+      confidence:
+        c.confidence === "verified" || c.confidence === "inferred" || c.confidence === "missing"
+          ? c.confidence
+          : ("verified" as const),
+    }));
 
-  const mergedProfile: UserProfile = {
-    id: "default",
+    const mergedProfile: UserProfile = {
+      id: "default",
+      personal: {
+        fullName: data.personal.fullName || currentProfile.personal.fullName,
+        email: data.personal.email || currentProfile.personal.email,
+        phone: data.personal.phone || currentProfile.personal.phone,
+        location: data.personal.location || currentProfile.personal.location,
+        city: data.personal.city || currentProfile.personal.city,
+        country: data.personal.country || currentProfile.personal.country || "",
+        nationality: data.personal.nationality || currentProfile.personal.nationality || "",
+        linkedinUrl: data.personal.linkedinUrl || currentProfile.personal.linkedinUrl,
+        githubUrl: data.personal.githubUrl || currentProfile.personal.githubUrl,
+        portfolioUrl: data.personal.portfolioUrl || currentProfile.personal.portfolioUrl,
+        summary: data.personal.summary || currentProfile.personal.summary,
+      },
+      education: data.education?.length ? data.education : currentProfile.education,
+      experience: data.experience?.length ? data.experience : currentProfile.experience,
+      projects: data.projects?.length ? data.projects : currentProfile.projects,
+      skills: data.skills?.length ? data.skills : currentProfile.skills,
+      certifications: data.certifications?.length ? data.certifications : currentProfile.certifications,
+      languages: data.languages?.length ? data.languages : currentProfile.languages,
+      preferences: currentProfile.preferences,
+      citations: normalizedCitations,
+      missingInfoWarnings: data.missingInfoWarnings || [],
+      updatedAt: new Date().toISOString(),
+    };
+
+    return { profile: mergedProfile, mode: "gemini", modelUsed };
+  } catch {
+    return fallbackProfileExtraction(documents, currentProfile, "fallback-parser");
+  }
+}
+
+function fallbackVoiceUpdate(
+  spokenText: string,
+  currentProfile: UserProfile,
+  modelUsed: string
+): {
+  profile: UserProfile;
+  assistantReply: string;
+  mode: "fallback";
+  modelUsed: string;
+} {
+  const lower = spokenText.toLowerCase();
+  const addedSkills = KNOWN_SKILLS.filter((s) => lower.includes(s.toLowerCase()));
+  const emailMatch = spokenText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+
+  const updated: UserProfile = {
+    ...currentProfile,
     personal: {
-      fullName: data.personal.fullName || currentProfile.personal.fullName,
-      email: data.personal.email || currentProfile.personal.email,
-      phone: data.personal.phone || currentProfile.personal.phone,
-      location: data.personal.location || currentProfile.personal.location,
-      city: data.personal.city || currentProfile.personal.city,
-      country: data.personal.country || currentProfile.personal.country || "",
-      nationality: data.personal.nationality || currentProfile.personal.nationality || "",
-      linkedinUrl: data.personal.linkedinUrl || currentProfile.personal.linkedinUrl,
-      githubUrl: data.personal.githubUrl || currentProfile.personal.githubUrl,
-      portfolioUrl: data.personal.portfolioUrl || currentProfile.personal.portfolioUrl,
-      summary: data.personal.summary || currentProfile.personal.summary,
+      ...currentProfile.personal,
+      email: emailMatch?.[0] || currentProfile.personal.email,
+      summary: `${currentProfile.personal.summary} ${spokenText}`.trim(),
     },
-    education: data.education?.length ? data.education : currentProfile.education,
-    experience: data.experience?.length ? data.experience : currentProfile.experience,
-    projects: data.projects?.length ? data.projects : currentProfile.projects,
-    skills: data.skills?.length ? data.skills : currentProfile.skills,
-    certifications: data.certifications?.length ? data.certifications : currentProfile.certifications,
-    languages: data.languages?.length ? data.languages : currentProfile.languages,
-    preferences: currentProfile.preferences,
-    citations: normalizedCitations,
-    missingInfoWarnings: data.missingInfoWarnings || [],
+    skills: Array.from(new Set([...currentProfile.skills, ...addedSkills])),
     updatedAt: new Date().toISOString(),
   };
 
-  return { profile: mergedProfile, mode: "gemini", modelUsed };
+  return {
+    profile: updated,
+    assistantReply: `Saved your voice/text update to your profile (${modelUsed}).`,
+    mode: "fallback",
+    modelUsed,
+  };
 }
 
 export async function runVoiceProfileUpdateAgent(
@@ -243,21 +323,7 @@ export async function runVoiceProfileUpdateAgent(
   modelUsed: string;
 }> {
   if (!isGeminiConfigured()) {
-    const updated: UserProfile = {
-      ...currentProfile,
-      personal: {
-        ...currentProfile.personal,
-        summary: `${currentProfile.personal.summary} ${spokenText}`.trim(),
-      },
-      updatedAt: new Date().toISOString(),
-    };
-    return {
-      profile: updated,
-      assistantReply:
-        "Saved your voice note into your profile summary (offline mode — add GEMINI_API_KEY for bilingual Urdu/English structured extraction).",
-      mode: "fallback",
-      modelUsed: "offline-parser",
-    };
+    return fallbackVoiceUpdate(spokenText, currentProfile, "offline-parser");
   }
 
   const schema = {
@@ -274,64 +340,68 @@ export async function runVoiceProfileUpdateAgent(
     required: ["assistantReply", "updatedPersonalSummary", "addedSkills", "addedCertifications"],
   };
 
-  const { data, modelUsed } = await generateStructuredJson<{
-    assistantReply: string;
-    updatedPersonalSummary: string;
-    addedSkills: string[];
-    addedCertifications: string[];
-    city?: string;
-    minimumSalaryUsd?: number;
-    targetDomains?: string[];
-  }>({
-    systemInstruction:
-      "You are an inclusive, bilingual (English + Urdu / Roman Urdu) Accessibility Profile Assistant for ApplyOS. Understand spoken user updates and cleanly merge new verified skills, summary details, city, salary expectations, or domains without deleting existing facts.",
-    contents: `Current Profile: ${JSON.stringify(currentProfile)}
+  try {
+    const { data, modelUsed } = await generateStructuredJson<{
+      assistantReply: string;
+      updatedPersonalSummary: string;
+      addedSkills: string[];
+      addedCertifications: string[];
+      city?: string;
+      minimumSalaryUsd?: number;
+      targetDomains?: string[];
+    }>({
+      systemInstruction:
+        "You are an inclusive, bilingual (English + Urdu / Roman Urdu) Accessibility Profile Assistant for ApplyOS. Understand spoken user updates and cleanly merge new verified skills, summary details, city, salary expectations, or domains without deleting existing facts.",
+      contents: `Current Profile: ${JSON.stringify(currentProfile)}
 Spoken / Typed User Update (may be English, Urdu, or Roman Urdu):
 "${spokenText}"`,
-    responseJsonSchema: schema,
-    temperature: 0.2,
-  });
+      responseJsonSchema: schema,
+      temperature: 0.2,
+    });
 
-  const mergedSkills = Array.from(new Set([...currentProfile.skills, ...(data.addedSkills || [])]));
-  const mergedCerts = Array.from(
-    new Set([...currentProfile.certifications, ...(data.addedCertifications || [])])
-  );
-  const mergedDomains = data.targetDomains?.length
-    ? Array.from(new Set([...currentProfile.preferences.domains, ...data.targetDomains]))
-    : currentProfile.preferences.domains;
+    const mergedSkills = Array.from(new Set([...currentProfile.skills, ...(data.addedSkills || [])]));
+    const mergedCerts = Array.from(
+      new Set([...currentProfile.certifications, ...(data.addedCertifications || [])])
+    );
+    const mergedDomains = data.targetDomains?.length
+      ? Array.from(new Set([...currentProfile.preferences.domains, ...data.targetDomains]))
+      : currentProfile.preferences.domains;
 
-  const updated: UserProfile = {
-    ...currentProfile,
-    personal: {
-      ...currentProfile.personal,
-      city: data.city || currentProfile.personal.city,
-      summary: data.updatedPersonalSummary || currentProfile.personal.summary,
-    },
-    skills: mergedSkills,
-    certifications: mergedCerts,
-    preferences: {
-      ...currentProfile.preferences,
-      minimumSalaryUsd: data.minimumSalaryUsd || currentProfile.preferences.minimumSalaryUsd,
-      domains: mergedDomains,
-    },
-    citations: [
-      {
-        field: "voice_intake",
-        value: spokenText.slice(0, 120),
-        sourceDocId: `voice_${Date.now()}`,
-        sourceDocName: "Accessibility Voice Intake",
-        excerpt: spokenText.slice(0, 180),
-        confidence: "verified",
+    const updated: UserProfile = {
+      ...currentProfile,
+      personal: {
+        ...currentProfile.personal,
+        city: data.city || currentProfile.personal.city,
+        summary: data.updatedPersonalSummary || currentProfile.personal.summary,
       },
-      ...currentProfile.citations,
-    ],
-    updatedAt: new Date().toISOString(),
-  };
+      skills: mergedSkills,
+      certifications: mergedCerts,
+      preferences: {
+        ...currentProfile.preferences,
+        minimumSalaryUsd: data.minimumSalaryUsd || currentProfile.preferences.minimumSalaryUsd,
+        domains: mergedDomains,
+      },
+      citations: [
+        {
+          field: "voice_intake",
+          value: spokenText.slice(0, 120),
+          sourceDocId: `voice_${Date.now()}`,
+          sourceDocName: "Accessibility Voice Intake",
+          excerpt: spokenText.slice(0, 180),
+          confidence: "verified",
+        },
+        ...currentProfile.citations,
+      ],
+      updatedAt: new Date().toISOString(),
+    };
 
-  return {
-    profile: updated,
-    assistantReply: data.assistantReply,
-    mode: "gemini",
-    modelUsed,
-  };
+    return {
+      profile: updated,
+      assistantReply: data.assistantReply,
+      mode: "gemini",
+      modelUsed,
+    };
+  } catch {
+    return fallbackVoiceUpdate(spokenText, currentProfile, "fallback-parser");
+  }
 }

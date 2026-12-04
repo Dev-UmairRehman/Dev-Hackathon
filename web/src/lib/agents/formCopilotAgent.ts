@@ -189,29 +189,31 @@ export async function runDynamicFormCopilotAgent(input: {
 }> {
   const capability = detectDomainCapability(input.url);
 
+  const fallbackResult = {
+    opportunityTitle: input.pageTitle || "Detected Application Form",
+    organizationName: capability.domain,
+    matchScore: 80,
+    matchNote: "Mapped using Verified Profile + Smart Memory (deterministic fallback).",
+    capability,
+    mappings: heuristicFallbackMap(input.fields, input.profile, input.memory, input.pageTitle),
+    mode: "fallback" as const,
+  };
+
   if (!isGeminiConfigured() || input.fields.length === 0) {
-    return {
-      opportunityTitle: input.pageTitle || "Detected Application Form",
-      organizationName: capability.domain,
-      matchScore: 86,
-      matchNote: "Mapped using Verified Profile + Smart Memory (offline/heuristic mode).",
-      capability,
-      mappings: heuristicFallbackMap(input.fields, input.profile, input.memory, input.pageTitle),
-      mode: "fallback",
-      modelUsed: "offline-mapper",
-    };
+    return { ...fallbackResult, modelUsed: "offline-mapper" };
   }
 
   const verifiedYears = computeVerifiedExperienceYears(input.profile);
 
-  const { data, modelUsed } = await generateStructuredJson<{
-    opportunityTitle: string;
-    organizationName: string;
-    matchScore: number;
-    matchNote: string;
-    mappings: MappedFormField[];
-  }>({
-    systemInstruction: `You are the ApplyOS Dynamic Form Intelligence Agent inside the user's browser Copilot.
+  try {
+    const { data, modelUsed } = await generateStructuredJson<{
+      opportunityTitle: string;
+      organizationName: string;
+      matchScore: number;
+      matchNote: string;
+      mappings: MappedFormField[];
+    }>({
+      systemInstruction: `You are the ApplyOS Dynamic Form Intelligence Agent inside the user's browser Copilot.
 Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and Smart Application Memory.
 STRICT RULES:
 1. Preserve exact \`id\` for every field.
@@ -220,7 +222,7 @@ STRICT RULES:
 4. For \`file\` inputs, set \`action: "manual_upload"\`, \`source: "needs_user_input"\`, and explain which Vault document (e.g., CV or Transcript) the user should attach.
 5. NEVER fabricate or inflate numbers (like Passport ID, CNIC, IELTS score, or years of experience). For years-of-experience questions, strictly use \`computedVerifiedExperienceYears\` (${verifiedYears} years — e.g. "${Math.max(1, Math.round(verifiedYears))}" if integer required, or "${verifiedYears}"). If unknown, set \`value: ""\`, \`source: "needs_user_input"\`, \`action: "ask_user"\`, \`confidence: 0.1\`.
 6. Use \`source: "smart_memory"\` when reusing an approved Smart Memory answer, \`"verified_profile"\` for factual profile fields, and \`"ai_generated"\` for tailored open-ended essay/motivation responses grounded in the user's real background.`,
-    contents: `Page URL: ${input.url}
+      contents: `Page URL: ${input.url}
 Page Title: ${input.pageTitle}
 Current Date: ${new Date().toISOString().slice(0, 10)}
 computedVerifiedExperienceYears: ${verifiedYears}
@@ -235,30 +237,33 @@ ${JSON.stringify(input.profile)}
 
 Smart Application Memory:
 ${JSON.stringify(input.memory)}`,
-    responseJsonSchema: FORM_MAP_SCHEMA,
-    temperature: 0.15,
-  });
+      responseJsonSchema: FORM_MAP_SCHEMA,
+      temperature: 0.15,
+    });
 
-  const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => ({
-    ...m,
-    source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
-      m.source
-    )
-      ? m.source
-      : "ai_generated") as MappedFormField["source"],
-    action: (["fill", "select", "check", "manual_upload", "ask_user"].includes(m.action)
-      ? m.action
-      : "fill") as MappedFormField["action"],
-  }));
+    const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => ({
+      ...m,
+      source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
+        m.source
+      )
+        ? m.source
+        : "ai_generated") as MappedFormField["source"],
+      action: (["fill", "select", "check", "manual_upload", "ask_user"].includes(m.action)
+        ? m.action
+        : "fill") as MappedFormField["action"],
+    }));
 
-  return {
-    opportunityTitle: data.opportunityTitle || input.pageTitle,
-    organizationName: data.organizationName || capability.domain,
-    matchScore: Math.max(0, Math.min(100, data.matchScore)),
-    matchNote: data.matchNote,
-    capability,
-    mappings: normalizedMappings,
-    mode: "gemini",
-    modelUsed,
-  };
+    return {
+      opportunityTitle: data.opportunityTitle || input.pageTitle,
+      organizationName: data.organizationName || capability.domain,
+      matchScore: Math.max(0, Math.min(100, data.matchScore)),
+      matchNote: data.matchNote,
+      capability,
+      mappings: normalizedMappings,
+      mode: "gemini",
+      modelUsed,
+    };
+  } catch {
+    return { ...fallbackResult, modelUsed: "fallback-mapper" };
+  }
 }

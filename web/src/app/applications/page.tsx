@@ -30,7 +30,13 @@ export default function ApplicationsPage() {
     const data = await res.json();
     const list = (data.applications || []) as ApplicationRecord[];
     setApplications(list);
-    if (list.length > 0 && !selectedId) {
+    const paramId =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("selected")
+        : null;
+    if (paramId && list.some((a) => a.id === paramId)) {
+      setSelectedId(paramId);
+    } else if (list.length > 0 && !selectedId) {
       setSelectedId(list[0].id);
     }
   }
@@ -432,12 +438,31 @@ export default function ApplicationsPage() {
                   <Link
                     href={selected.url}
                     target={selected.url.startsWith("http") ? "_blank" : undefined}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold"
                   >
-                    <span>Open Target Form (Use Extension)</span>
+                    <span>Open Application Form &amp; Apply</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pack = [
+                      `COVER LETTER\n${selected.coverLetter}`,
+                      selected.tailoredCv ? `TAILORED CV\n${selected.tailoredCv}` : "",
+                      `FORM ANSWERS\n${selected.answers.map((a) => `Q: ${a.question}\nA: ${a.answer}`).join("\n\n")}`,
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n---\n\n");
+                    navigator.clipboard.writeText(pack);
+                    setMessage("Copied full application pack (Cover Letter + Tailored CV + Answers)!");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Full Pack
+                </button>
               </div>
             </div>
           ) : (
