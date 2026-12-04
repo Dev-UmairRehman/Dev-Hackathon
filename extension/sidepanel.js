@@ -66,21 +66,81 @@ async function getActiveTab() {
   return tabs[0];
 }
 
-async function ensureContentScript(tabId) {
+function parseFrameFieldId(compositeId) {
+  const match = String(compositeId || "").match(/^f(\d+)::(.*)$/);
+  if (match) {
+    return { frameId: Number(match[1]), localId: match[2] };
+  }
+  return { frameId: 0, localId: String(compositeId || "") };
+}
+
+async function inspectAllFrames(tabId) {
   try {
-    return await chrome.tabs.sendMessage(tabId, { type: "APPLYOS_INSPECT" });
+    await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: ["content.js"],
+    });
   } catch {
     await chrome.scripting.executeScript({
       target: { tabId },
       files: ["content.js"],
     });
-    return await chrome.tabs.sendMessage(tabId, { type: "APPLYOS_INSPECT" });
   }
+
+  let frameResults = [];
+  try {
+    frameResults = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => (window.__applyosCopilot ? window.__applyosCopilot.extractFormSchema() : null),
+    });
+  } catch {
+    frameResults = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => (window.__applyosCopilot ? window.__applyosCopilot.extractFormSchema() : null),
+    });
+  }
+
+  const valid = frameResults.filter((r) => r && r.result);
+  if (valid.length === 0) {
+    throw new Error("Could not read this browser tab. Make sure it is a standard web page.");
+  }
+
+  const topFrame = valid.find((r) => r.frameId === 0 || r.result.isTopFrame) || valid[0];
+  const mergedFields = [];
+  const contextParts = [];
+  let captchaDetected = false;
+  let loginRequired = false;
+  let hasNextStep = false;
+
+  for (const fr of valid) {
+    const data = fr.result;
+    if (data.captchaDetected) captchaDetected = true;
+    if (data.loginRequired) loginRequired = true;
+    if (data.hasNextStep) hasNextStep = true;
+    if (data.pageContextText) contextParts.push(data.pageContextText);
+
+    for (const f of data.fields || []) {
+      mergedFields.push({
+        ...f,
+        id: `f${fr.frameId}::${f.id}`,
+      });
+    }
+  }
+
+  return {
+    url: topFrame.result.url,
+    pageTitle: topFrame.result.pageTitle,
+    pageContextText: contextParts.join("\n").slice(0, 7500),
+    captchaDetected,
+    loginRequired,
+    hasNextStep,
+    fields: mergedFields,
+  };
 }
 
 inspectBtn.addEventListener("click", async () => {
   inspectBtn.disabled = true;
-  showStatus("Inspecting live page DOM & mapping with ApplyOS Gemini Agent...");
+  showStatus("Inspecting live page & embedded frames with ApplyOS Agent...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
   captchaBox.classList.add("hidden");
@@ -90,13 +150,18 @@ inspectBtn.addEventListener("click", async () => {
     if (!tab || !tab.id) throw new Error("No active browser tab found.");
     currentTabId = tab.id;
 
-    const inspectRes = await ensureContentScript(tab.id);
-    if (!inspectRes?.ok) throw new Error("Could not inspect page fields.");
-    lastInspection = inspectRes.payload;
+    lastInspection = await inspectAllFrames(tab.id);
+
+    if (lastInspection.loginRequired && lastInspection.fields.length === 0) {
+      showStatus(
+        "Login screen detected (ApplyOS never reads passwords). Sign in inside this tab first, then click Inspect again."
+      );
+      return;
+    }
 
     if (!lastInspection.fields || lastInspection.fields.length === 0) {
       showStatus(
-        "No active form inputs detected on this page — automatically analyzing job description & preparing tailored Copilot answers..."
+        "No active form inputs detected on this page — automatically analyzing listing & preparing tailored answers..."
       );
       await runJobPageAnalysis(lastInspection);
       return;
@@ -114,14 +179,27 @@ inspectBtn.addEventListener("click", async () => {
     if (!apiRes.ok) throw new Error(data.error || "Mapping failed");
     lastResponse = data;
 
-    connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Offline Mode";
+    connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Fallback Mode";
 
     capabilityBox.textContent = `${data.capability.mode.toUpperCase()}: ${data.capability.reason}`;
     capabilityBox.classList.remove("hidden");
 
+    const warnings = [];
+    if (lastInspection.loginRequired) {
+      warnings.push("Password / Auth field ignored for security.");
+    }
     if (lastInspection.captchaDetected) {
-      captchaBox.textContent =
-        "Human Verification / CAPTCHA detected on this page. ApplyOS will fill permitted fields and pause so you complete verification manually.";
+      warnings.push(
+        "Human Verification / CAPTCHA detected — ApplyOS will fill permitted fields and pause so you complete verification manually."
+      );
+    }
+    if (lastInspection.hasNextStep) {
+      warnings.push(
+        "Multi-step form detected — after filling this step, click Next on the page and click Inspect again."
+      );
+    }
+    if (warnings.length > 0) {
+      captchaBox.textContent = warnings.join(" ");
       captchaBox.classList.remove("hidden");
     }
 
@@ -144,7 +222,7 @@ inspectBtn.addEventListener("click", async () => {
     footerBar.classList.remove("hidden");
     fillBtn.disabled = data.capability.mode === "copilot_only";
     if (data.capability.mode === "copilot_only") {
-      fillBtn.textContent = "Autofill Disabled on Restricted Site (Use Copy Buttons)";
+      fillBtn.textContent = "Restricted Platform Safe Mode (Use Copy / Focus Buttons)";
     } else {
       fillBtn.textContent = "Fill Permitted Fields on Page";
     }
@@ -161,7 +239,7 @@ inspectBtn.addEventListener("click", async () => {
 
 async function runJobPageAnalysis(existingInspection) {
   analyzePageBtn.disabled = true;
-  showStatus("Reading visible page text in your tab & running Eligibility + Preparation Agents...");
+  showStatus("Reading visible text directly from your active tab & preparing tailored package...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
 
@@ -171,14 +249,12 @@ async function runJobPageAnalysis(existingInspection) {
       const tab = await getActiveTab();
       if (!tab || !tab.id) throw new Error("No active browser tab found.");
       currentTabId = tab.id;
-      const inspectRes = await ensureContentScript(tab.id);
-      if (!inspectRes?.ok) throw new Error("Could not read active tab.");
-      inspection = inspectRes.payload;
+      inspection = await inspectAllFrames(tab.id);
     }
     lastInspection = inspection;
 
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
-    const analyzeRes = await fetch(`${baseUrl}/api/agent/analyze`, {
+    const res = await fetch(`${baseUrl}/api/agent/apply-link`, {
       method: "POST",
       headers: apiHeaders(),
       credentials: "include",
@@ -187,21 +263,12 @@ async function runJobPageAnalysis(existingInspection) {
         rawText: lastInspection.pageContextText,
       }),
     });
-    const analyzeData = await analyzeRes.json();
-    if (!analyzeRes.ok) throw new Error(analyzeData.error || "Analysis failed");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Analysis failed");
 
-    const opp = analyzeData.opportunity;
-    const prepRes = await fetch(`${baseUrl}/api/agent/prepare`, {
-      method: "POST",
-      headers: apiHeaders(),
-      credentials: "include",
-      body: JSON.stringify({ opportunity: opp }),
-    });
-    const prepData = await prepRes.json();
-    if (!prepRes.ok) throw new Error(prepData.error || "Preparation failed");
-
-    const app = prepData.application;
-    connBadge.textContent = analyzeData.mode === "gemini" ? "Gemini Live" : "Offline Mode";
+    const opp = data.opportunity;
+    const app = data.application;
+    connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Fallback Mode";
     capabilityBox.textContent = `${opp.capabilityMode.toUpperCase()}: ${opp.capabilityNote}`;
     capabilityBox.classList.remove("hidden");
 
@@ -221,9 +288,22 @@ async function runJobPageAnalysis(existingInspection) {
         value: app.coverLetter,
         source: "ai_generated",
         confidence: 0.9,
-        evidenceNote: "Saved to your ApplyOS Approval Queue",
+        evidenceNote: "Saved to your ApplyOS Applications Queue",
         action: "ask_user",
       },
+      ...(app.tailoredCv
+        ? [
+            {
+              id: "tailored_cv",
+              label: "ATS Tailored CV / Resume",
+              value: app.tailoredCv,
+              source: "verified_profile",
+              confidence: 0.95,
+              evidenceNote: "Tailored exclusively from your verified Vault facts",
+              action: "ask_user",
+            },
+          ]
+        : []),
       ...(app.answers || []).map((a, idx) => ({
         id: `ans_${idx}`,
         label: a.question,
@@ -243,10 +323,10 @@ async function runJobPageAnalysis(existingInspection) {
     renderMappings(copyMappings);
     footerBar.classList.remove("hidden");
     fillBtn.disabled = true;
-    fillBtn.textContent = "Copy Answers Above or Click Apply on Page";
+    fillBtn.textContent = "Copy Answers Above & Apply on Page";
 
     showStatus(
-      `Saved "${opp.title}" (${opp.matchScore}% match) & prepared tailored answers in your ApplyOS Dashboard!`
+      `Prepared "${opp.title}" (${opp.matchScore}% fit) with Tailored CV & Cover Letter (${data.modelUsed})!`
     );
   } catch (err) {
     showStatus(`Analyze error: ${err instanceof Error ? err.message : String(err)}`);
@@ -282,7 +362,7 @@ function renderMappings(mappings) {
         ? document.createElement("textarea")
         : document.createElement("input");
     if (input.tagName === "INPUT") input.type = "text";
-    else input.rows = 3;
+    else input.rows = item.id === "tailored_cv" ? 5 : 3;
     input.value = item.value || "";
     input.placeholder =
       item.action === "manual_upload"
@@ -299,6 +379,9 @@ function renderMappings(mappings) {
     note.className = "evidence-note";
     note.textContent = item.evidenceNote;
 
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "card-actions";
+
     const copyBtn = document.createElement("button");
     copyBtn.className = "copy-btn";
     copyBtn.textContent = "Copy Answer";
@@ -307,11 +390,29 @@ function renderMappings(mappings) {
       copyBtn.textContent = "Copied!";
       setTimeout(() => (copyBtn.textContent = "Copy Answer"), 1200);
     });
+    actionsRow.appendChild(copyBtn);
+
+    if (/^f\d+::/.test(item.id || "") && currentTabId) {
+      const focusBtn = document.createElement("button");
+      focusBtn.className = "copy-btn";
+      focusBtn.textContent = "Focus Field";
+      focusBtn.addEventListener("click", () => {
+        const { frameId, localId } = parseFrameFieldId(item.id);
+        chrome.scripting
+          .executeScript({
+            target: { tabId: currentTabId, frameIds: [frameId] },
+            func: (fid) => window.__applyosCopilot && window.__applyosCopilot.focusField(fid),
+            args: [localId],
+          })
+          .catch(() => {});
+      });
+      actionsRow.appendChild(focusBtn);
+    }
 
     card.appendChild(head);
     card.appendChild(input);
     card.appendChild(note);
-    card.appendChild(copyBtn);
+    card.appendChild(actionsRow);
     fieldsContainer.appendChild(card);
   });
 }
@@ -319,18 +420,41 @@ function renderMappings(mappings) {
 fillBtn.addEventListener("click", async () => {
   if (!currentTabId || !lastResponse) return;
   try {
-    const res = await chrome.tabs.sendMessage(currentTabId, {
-      type: "APPLYOS_FILL",
-      mappings: lastResponse.mappings,
-    });
-    if (res?.ok) {
-      const { filledCount, verifiedCount, skipped } = res.result;
-      showStatus(
-        `Filled ${filledCount} fields (${verifiedCount} verified in page DOM).${
-          skipped.length ? ` Needs manual attention: ${skipped.join(", ")}.` : " Review on page, complete any verification, and submit when ready!"
-        }`
-      );
+    const byFrame = new Map();
+    for (const m of lastResponse.mappings || []) {
+      const { frameId, localId } = parseFrameFieldId(m.id);
+      if (!byFrame.has(frameId)) byFrame.set(frameId, []);
+      byFrame.get(frameId).push({ ...m, id: localId });
     }
+
+    let totalFilled = 0;
+    let totalVerified = 0;
+    const allSkipped = [];
+
+    for (const [frameId, frameMappings] of byFrame.entries()) {
+      const execRes = await chrome.scripting.executeScript({
+        target: { tabId: currentTabId, frameIds: [frameId] },
+        func: (items) =>
+          window.__applyosCopilot
+            ? window.__applyosCopilot.applyMappings(items)
+            : { filledCount: 0, verifiedCount: 0, skipped: [] },
+        args: [frameMappings],
+      });
+      const r = execRes?.[0]?.result;
+      if (r) {
+        totalFilled += r.filledCount || 0;
+        totalVerified += r.verifiedCount || 0;
+        if (Array.isArray(r.skipped)) allSkipped.push(...r.skipped);
+      }
+    }
+
+    showStatus(
+      `Filled ${totalFilled} fields (${totalVerified} verified in DOM).${
+        allSkipped.length
+          ? ` Manual attention: ${allSkipped.join(", ")}.`
+          : " Review page, complete any verification, and submit manually!"
+      }`
+    );
   } catch (err) {
     showStatus(`Fill error: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -342,7 +466,7 @@ logBtn.addEventListener("click", async () => {
   try {
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const answers = (lastResponse.mappings || [])
-      .filter((m) => m.value)
+      .filter((m) => m.value && m.id !== "tailored_cv")
       .map((m) => ({
         question: m.label,
         answer: m.value,
@@ -363,7 +487,7 @@ logBtn.addEventListener("click", async () => {
         matchScore: lastResponse.matchScore,
         fieldsTotal: (lastResponse.mappings || []).length,
         fieldsCompleted: answers.length,
-        unverifiedCount: (lastResponse.mappings || []).length - answers.length,
+        unverifiedCount: Math.max(0, (lastResponse.mappings || []).length - answers.length),
         answers,
         notes: "Submitted via ApplyOS Chrome Extension Copilot after human review.",
       }),
