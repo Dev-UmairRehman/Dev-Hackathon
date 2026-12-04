@@ -1,25 +1,26 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpen,
   Bot,
   CheckSquare,
   Compass,
-  FolderLock,
   LayoutDashboard,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { ExtensionIcon } from "@/components/BrandLogo";
 
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    title: "Connect Google Drive",
+    title: "Upload Your Profile Data",
     detail:
-      "Sign in with your own Google account in Data Vault (or upload PDFs, DOCX, images, or voice updates) to build an isolated private document store.",
+      "Open the Profile tab and upload your CV (PDF/DOCX), profile photo, certificates, transcripts, or pasted experience—no external account setup needed.",
   },
   {
     step: "02",
-    title: "Verify Profile Summary",
+    title: "Verify Extracted Summary",
     detail:
       "AI extracts your education, experience, skills, test scores, and source citations into a single editable summary—never inventing unverified claims.",
   },
@@ -27,13 +28,13 @@ const WORKFLOW_STEPS = [
     step: "03",
     title: "Discover or Paste Link",
     detail:
-      "Search live jobs (Remotive & Arbeitnow) or paste any job/scholarship URL, description, or screenshot. Required files missing from Drive are flagged automatically.",
+      "Search live jobs (Remotive & Arbeitnow) or paste any job/scholarship URL, description, or screenshot. Missing required files are flagged automatically.",
   },
   {
     step: "04",
     title: "Tailor & Auto-Fill",
     detail:
-      "Generate an ATS-tailored CV, cover letter, and answers, then use the Chrome Extension side panel to map fields and attach Drive files before you review and submit.",
+      "Generate an ATS-tailored CV, cover letter, and answers, then use the Chrome Extension side panel to fill fields and attach your Profile files cleanly.",
   },
 ];
 
@@ -43,31 +44,31 @@ const APP_TABS = [
     href: "/",
     icon: LayoutDashboard,
     shows:
-      "Gemini backend health, Google Drive connection state, document/skill count, opportunity match average, pending vs. submitted applications, and recent agent logs.",
-    how: "Gives a single-glance status check and one-click jump into Pending Reviews or Data Vault setup.",
+      "Gemini backend health, profile readiness, uploaded file/skill count, opportunity match average, pending vs. submitted applications, and recent agent logs.",
+    how: "Gives a single-glance status check and one-click jump into Pending Reviews or Profile setup.",
   },
   {
-    name: "Data Vault",
-    href: "/vault",
-    icon: FolderLock,
+    name: "Profile",
+    href: "/profile",
+    icon: UserCheck,
     shows:
-      "Per-user Google Drive OAuth sync, file selector, top Profile Summary from Drive, manual PDF/DOCX/photo/text upload, EN/Urdu voice intake, live profile editor, and evidence citations.",
-    how: "Every extracted claim links back to its exact source document and excerpt to prevent hallucination.",
+      "Multi-file upload (CVs, photos, transcripts, experience letters, certificates, IDs), text notes, EN/Urdu voice intake, Verified Profile Summary, live editor, and citations.",
+    how: "Stores your files and verified facts once, so agents reuse real evidence and attach documents dynamically.",
   },
   {
     name: "Opportunities",
     href: "/opportunities",
     icon: Compass,
     shows:
-      "Live remote job discovery (Remotive & Arbeitnow), URL/text/screenshot analyzer, match score breakdown, capability mode, and missing Google Drive upload alerts.",
-    how: "Click Analyze Link to inspect fit and gaps first, or Prepare & Apply Now to go straight to your ready application pack.",
+      "Live remote job discovery (Remotive & Arbeitnow), URL/text/screenshot analyzer, match score breakdown, capability mode, and missing upload alerts.",
+    how: "Click Analyze Link to inspect fit and gaps first, or Prepare & Apply Now to generate your full application pack.",
   },
   {
     name: "Applications",
     href: "/applications",
     icon: CheckSquare,
     shows:
-      "Approval queue split by All, Ready for Review, Submitted, and Drafts—plus editable cover letter, ATS Tailored CV studio (.txt download), prepared Q&A answers, and Ready-from-Drive files.",
+      "Approval queue split by All, Ready for Review, Submitted, and Drafts—plus editable cover letter, ATS Tailored CV studio (.txt download), prepared Q&A, and ready files.",
     how: "Human review gate before submission: edit text, copy packs or open the target form, then click Approve & Mark Submitted.",
   },
   {
@@ -75,8 +76,16 @@ const APP_TABS = [
     href: "/opportunities",
     icon: null,
     shows:
-      "Manifest V3 Side Panel Copilot that auto-pairs with your web workspace, inspects open tabs & iframes, maps text/select/radio/checkbox/file inputs, and highlights fields needing user input.",
-    how: "Attaches matched Drive files via DataTransfer on open pages, ignores password inputs, and pauses on CAPTCHAs or restricted sites like LinkedIn.",
+      "Manifest V3 Side Panel Copilot that auto-pairs with your Profile workspace, inspects open tabs & iframes, maps text/select/radio/checkbox/file inputs, and highlights gaps.",
+    how: "Attaches uploaded Profile files (resumes, photos, transcripts) via DataTransfer, ignores passwords, and pauses on CAPTCHAs or restricted sites.",
+  },
+  {
+    name: "Documentation",
+    href: "/docs",
+    icon: BookOpen,
+    shows:
+      "End-to-end architecture overview: 4-step workflow, tab reference guide, all 8 AI agents, and safety guardrails.",
+    how: "Lets judges and first-time users understand the entire system and agent responsibilities in one minute.",
   },
 ];
 
@@ -84,13 +93,13 @@ const AGENTS = [
   {
     num: "01",
     name: "Profile & Evidence Extraction Agent",
-    where: "Data Vault",
-    does: "Reads synced Google Drive docs, PDFs, DOCX, images, and text; extracts structured education, roles, skills, and source citations[]; warns on common missing items.",
+    where: "Profile",
+    does: "Reads uploaded PDFs, DOCX, images, and text; extracts structured education, roles, skills, and source citations[]; warns on common missing items.",
   },
   {
     num: "02",
     name: "Voice Intake Agent (EN / اردو)",
-    where: "Data Vault",
+    where: "Profile",
     does: "Understands spoken or typed updates in English, Urdu, and Roman Urdu and merges verified skills, city, minimum salary, and bio without erasing prior data.",
   },
   {
@@ -103,7 +112,7 @@ const AGENTS = [
     num: "04",
     name: "Eligibility Intelligence Agent",
     where: "Opportunities",
-    does: "Analyzes target URLs, pasted descriptions, or uploaded screenshots (VLM); scores fit (0–100); extracts required docs/questions; and flags missing Google Drive files.",
+    does: "Analyzes target URLs, pasted descriptions, or uploaded screenshots (VLM); scores fit (0–100); extracts required docs/questions; and flags missing Profile files.",
   },
   {
     num: "05",
@@ -120,14 +129,14 @@ const AGENTS = [
   {
     num: "07",
     name: "Batch Re-Scoring Agent",
-    where: "Vault & Opportunities",
+    where: "Profile & Opportunities",
     does: "Re-evaluates saved opportunities in real time whenever you add skills, upload a document, or update profile preferences.",
   },
   {
     num: "08",
     name: "Dynamic Form Copilot Agent",
     where: "Chrome Extension",
-    does: "Maps live DOM inputs, dropdown options, checkboxes, and file upload slots across unfamiliar job portals and sends approved values to the page.",
+    does: "Maps live DOM inputs, dropdown options, checkboxes, and file upload slots across unfamiliar job portals and attaches matched Profile files.",
   },
 ];
 
@@ -142,15 +151,15 @@ export default function DocumentationPage() {
             <span className="inline-block w-8 h-1 rounded-full bg-[#c8a96b] ml-3 align-middle opacity-85" />
           </h1>
           <p className="text-sm text-[#6f7a74] mt-1 max-w-2xl">
-            How AutoApply AI turns your Google Drive into verified, human-approved job and scholarship applications using 8 specialized AI agents.
+            How AutoApply AI turns your uploaded Profile documents into verified, human-approved job and scholarship applications using 8 specialized AI agents.
           </p>
         </div>
 
         <Link
-          href="/vault"
+          href="/profile"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold shrink-0 transition"
         >
-          <span>Try in Data Vault</span>
+          <span>Setup Your Profile</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -261,13 +270,13 @@ export default function DocumentationPage() {
           <div className="rounded-xl bg-white border border-[#e4dfd3] p-3.5 space-y-1">
             <div className="font-semibold text-[#315c4c]">Anti-Hallucination &amp; Upload Checks</div>
             <p className="text-[#6f7a74] leading-relaxed">
-              Profile facts cite exact Drive excerpts. Missing documents or photos required by a link are flagged upfront before application prep.
+              Profile facts cite exact uploaded file excerpts. Missing documents or photos required by a link are flagged upfront before application prep.
             </p>
           </div>
           <div className="rounded-xl bg-white border border-[#e4dfd3] p-3.5 space-y-1">
-            <div className="font-semibold text-[#315c4c]">Per-User Drive &amp; Isolation</div>
+            <div className="font-semibold text-[#315c4c]">Zero-Setup Private Workspaces</div>
             <p className="text-[#6f7a74] leading-relaxed">
-              Every user/judge connects their own Google Drive inside an isolated workspace cookie backed by Supabase PostgreSQL (with SQLite fallback).
+              No external OAuth required: each user gets an isolated workspace cookie backed by Supabase PostgreSQL (with SQLite fallback).
             </p>
           </div>
         </div>

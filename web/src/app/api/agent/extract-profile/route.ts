@@ -7,7 +7,7 @@ export async function POST() {
     const docs = await listDocuments();
     if (docs.length === 0) {
       return NextResponse.json(
-        { error: "Your Data Vault has no documents yet. Upload or sync a CV/transcript first." },
+        { error: "Your Profile has no uploaded documents yet. Upload a CV, transcript, or certificate first." },
         { status: 400 }
       );
     }

@@ -55,6 +55,7 @@ function hasMatchingVaultUpload(
   if (/image|photo|headshot|portrait|avatar|picture/i.test(req)) {
     return docs.some(
       (d) =>
+        d.category === "photo" ||
         d.mimeType.startsWith("image/") ||
         /photo|image|headshot|portrait|avatar|pic/i.test(d.name)
     );

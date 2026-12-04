@@ -8,8 +8,8 @@ import {
   CheckCircle2,
   CheckSquare,
   Compass,
-  FolderLock,
   LayoutDashboard,
+  UserCheck,
 } from "lucide-react";
 import { BrandLogo, ExtensionIcon } from "./BrandLogo";
 import {
@@ -21,7 +21,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/vault", label: "Data Vault", icon: FolderLock },
+  { href: "/profile", label: "Profile", icon: UserCheck },
   { href: "/opportunities", label: "Opportunities", icon: Compass },
   { href: "/applications", label: "Applications", icon: CheckSquare },
   { href: "/docs", label: "Documentation", icon: BookOpen },

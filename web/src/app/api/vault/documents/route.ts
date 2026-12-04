@@ -118,15 +118,23 @@ export async function POST(req: NextRequest) {
         ? buffer.toString("utf8")
         : `[Uploaded ${mimeType}: ${file.name}]`;
 
+    const resolvedMime =
+      isDocx &&
+      !mimeType.includes("wordprocessingml")
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : isText
+          ? "text/plain"
+          : mimeType;
+
     const doc: VaultDocument = {
       id: `doc_${Date.now()}`,
       name: file.name,
-      mimeType: isText || isDocx ? "text/plain" : mimeType,
+      mimeType: resolvedMime,
       sizeBytes: buffer.length,
       source: "upload",
       category,
       extractedText,
-      rawBase64: isText || isDocx ? undefined : buffer.toString("base64"),
+      rawBase64: buffer.toString("base64"),
       status: "indexed",
       createdAt: new Date().toISOString(),
     };

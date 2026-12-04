@@ -128,7 +128,7 @@ export function ExtensionInstallModal({
                 Add AutoApply AI Copilot to Chrome
               </h3>
               <p className="text-xs text-[#6f7a74]">
-                Auto-pairs with your Google Drive session and fills forms dynamically on any website.
+                Auto-pairs with your AutoApply AI Profile and fills forms dynamically on any website.
               </p>
             </div>
           </div>

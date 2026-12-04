@@ -181,17 +181,17 @@ export default function ApplicationsPage() {
                 <div className="rounded-xl bg-[#fdf4f3] border border-[#eccbc6] p-4 space-y-2 text-xs text-[#8d3329]">
                   <div className="font-semibold flex items-center gap-2 text-[#6e241c]">
                     <AlertTriangle className="h-4 w-4 text-[#9f3a2f] shrink-0" />
-                    Required upload missing in your Google Drive
+                    Required upload missing in your Profile
                   </div>
                   <p>
                     This application requires{" "}
-                    <strong>{selected.missingRequiredUploads.join(", ")}</strong>, which was not found in your synced Google Drive. Please upload it to your Google Drive and sync Data Vault so AutoApply AI can attach it automatically.
+                    <strong>{selected.missingRequiredUploads.join(", ")}</strong>, which was not found in your uploaded files. Please upload it in the Profile tab so AutoApply AI can attach it automatically.
                   </p>
                   <Link
-                    href="/vault"
+                    href="/profile"
                     className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#9f3a2f] hover:bg-[#7d2c23] text-white font-semibold"
                   >
-                    Upload to Google Drive &amp; Sync
+                    Upload in Profile
                   </Link>
                 </div>
               )}
@@ -220,7 +220,7 @@ export default function ApplicationsPage() {
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[#6f7a74] flex items-center gap-1">
                   <FileCheck className="h-3.5 w-3.5 text-[#315c4c]" />
-                  Ready from Google Drive:
+                  Ready from Profile:
                 </span>
                 {selected.attachedDocuments.length === 0 ? (
                   <span className="text-[#9aa39d]">None attached yet</span>

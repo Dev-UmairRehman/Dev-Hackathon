@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Enter a job role or keywords (e.g. React Developer), or complete your Data Vault profile first.",
+            "Enter a job role or keywords (e.g. React Developer), or complete your Profile first.",
         },
         { status: 400 }
       );

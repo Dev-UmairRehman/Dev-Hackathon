@@ -334,7 +334,7 @@ function fallbackPrepareApplication(
         answer: val,
         source: val ? "verified_profile" : "needs_user_input",
         confidence: val ? 1 : 0.1,
-        evidenceNote: val ? "Verified Profile Name" : "Please enter your name in Data Vault",
+        evidenceNote: val ? "Verified Profile Name" : "Please enter your name in Profile",
       };
     }
     if (/email/i.test(q)) {
@@ -344,7 +344,7 @@ function fallbackPrepareApplication(
         answer: val,
         source: val ? "verified_profile" : "needs_user_input",
         confidence: val ? 1 : 0.1,
-        evidenceNote: val ? "Verified Profile Email" : "Please enter your email in Data Vault",
+        evidenceNote: val ? "Verified Profile Email" : "Please enter your email in Profile",
       };
     }
     if (/phone|whatsapp|mobile/i.test(q)) {
@@ -377,7 +377,7 @@ function fallbackPrepareApplication(
         answer: val,
         source: val ? "verified_profile" : "needs_user_input",
         confidence: val ? 0.95 : 0.2,
-        evidenceNote: val ? "Verified Education Record" : "Add education details in Data Vault",
+        evidenceNote: val ? "Verified Education Record" : "Add education details in Profile",
       };
     }
 
@@ -448,11 +448,10 @@ export async function runApplicationPreparationAgent(input: {
       systemInstruction: `You are the AutoApply AI Application Preparation Agent.
 Prepare a complete, evidence-grounded application package for HUMAN REVIEW (never auto-submit).
 RULES:
-1. Reuse matching answers from Smart Application Memory when relevant (\`source: "smart_memory"\`).
-2. Pull exact verified facts from the Profile (\`source: "verified_profile"\`).
-3. Draft tailored open-ended answers strictly grounded in real projects/experience (\`source: "ai_generated"\`).
-4. If a question asks for information NOT in the profile (e.g. passport number, IELTS score, salary not given), set \`source: "needs_user_input"\`, \`confidence: 0.2\`, and clearly state what the user must verify!
-5. Select matching documents from \`availableDocNames\`.`,
+1. Pull exact verified facts from the Profile (\`source: "verified_profile"\`).
+2. Draft tailored open-ended answers strictly grounded in real projects/experience (\`source: "ai_generated"\`).
+3. If a question asks for information NOT in the profile (e.g. passport number, IELTS score, salary not given), set \`source: "needs_user_input"\`, \`confidence: 0.2\`, and clearly state what the user must verify!
+4. Select matching documents from \`availableDocNames\`.`,
       contents: `Opportunity:
 ${JSON.stringify(input.opportunity)}
 
@@ -462,10 +461,7 @@ ${JSON.stringify(questions)}
 Verified Profile:
 ${JSON.stringify(input.profile)}
 
-Smart Application Memory:
-${JSON.stringify(input.memory)}
-
-Available Vault Documents:
+Available Uploaded Profile Documents:
 ${JSON.stringify(input.availableDocNames)}`,
       responseJsonSchema: PREPARE_SCHEMA,
       temperature: 0.25,

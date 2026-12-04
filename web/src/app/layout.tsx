@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "AutoApply AI — Universal Personal Application Agent",
   description:
-    "AI-powered Personal Application Agent that connects your Google Drive, analyzes job & scholarship links, tailors applications, and fills forms dynamically.",
+    "AI-powered Personal Application Agent that turns your uploaded documents into a verified profile, analyzes job & scholarship links, tailors applications, and fills forms dynamically.",
 };
 
 export default function RootLayout({

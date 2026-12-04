@@ -54,6 +54,7 @@ function resolveFileFieldMapping(
   if (/photo|image|headshot|avatar|portrait|picture/i.test(key)) {
     matched = binaryDocs.find(
       (d) =>
+        d.category === "photo" ||
         d.mimeType.startsWith("image/") ||
         /photo|image|headshot|portrait|avatar|pic/i.test(d.name)
     );
@@ -82,7 +83,7 @@ function resolveFileFieldMapping(
       value: matched.name,
       source: "verified_profile",
       confidence: 0.95,
-      evidenceNote: `Ready from Google Drive/Vault: ${matched.name}`,
+      evidenceNote: `Ready from Profile: ${matched.name}`,
       action: "fill",
       vaultDocId: matched.id,
       vaultDocName: matched.name,
@@ -96,7 +97,7 @@ function resolveFileFieldMapping(
     value: "",
     source: "needs_user_input",
     confidence: 0.2,
-    evidenceNote: `Required "${labelName}" is missing in your Google Drive — please upload it to your Google Drive & sync Data Vault.`,
+    evidenceNote: `Required "${labelName}" is missing in your Profile — please upload it in the Profile tab.`,
     action: "manual_upload",
   };
 }
@@ -281,14 +282,14 @@ export async function runDynamicFormCopilotAgent(input: {
       mappings: MappedFormField[];
     }>({
       systemInstruction: `You are the AutoApply AI Dynamic Form Intelligence Agent inside the user's browser Copilot.
-Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and uploaded Google Drive Vault documents.
+Given live DOM form fields (labels, types, options, helper text) from ANY unfamiliar website, map every field accurately to the candidate's Verified Profile and uploaded Profile documents.
 STRICT RULES:
 1. Preserve exact \`id\` for every field.
 2. For \`select\` / \`radio\` fields with \`options\`, output a \`value\` that EXACTLY matches one of the provided \`options\`.
 3. For \`checkbox\` fields, output "true" or "false".
-4. For \`file\` inputs, set \`action: "manual_upload"\`, \`source: "needs_user_input"\`, and explain which Vault document (e.g., CV or Transcript) the user should attach.
+4. For \`file\` inputs, note which Profile document (CV, photo, transcript, passport) applies; our file resolver attaches matched files automatically.
 5. NEVER fabricate or inflate numbers (like Passport ID, CNIC, IELTS score, or years of experience). For years-of-experience questions, strictly use \`computedVerifiedExperienceYears\` (${verifiedYears} years — e.g. "${Math.max(1, Math.round(verifiedYears))}" if integer required, or "${verifiedYears}"). If unknown, set \`value: ""\`, \`source: "needs_user_input"\`, \`action: "ask_user"\`, \`confidence: 0.1\`.
-6. Use \`source: "smart_memory"\` when reusing an approved Smart Memory answer, \`"verified_profile"\` for factual profile fields, and \`"ai_generated"\` for tailored open-ended essay/motivation responses grounded in the user's real background.`,
+6. Use \`"verified_profile"\` for factual profile fields, and \`"ai_generated"\` for tailored open-ended essay/motivation responses grounded in the user's real background.`,
       contents: `Page URL: ${input.url}
 Page Title: ${input.pageTitle}
 Current Date: ${new Date().toISOString().slice(0, 10)}
@@ -300,10 +301,7 @@ Detected DOM Form Fields:
 ${JSON.stringify(input.fields)}
 
 Verified Candidate Profile:
-${JSON.stringify(input.profile)}
-
-Smart Application Memory:
-${JSON.stringify(input.memory)}`,
+${JSON.stringify(input.profile)}`,
       responseJsonSchema: FORM_MAP_SCHEMA,
       temperature: 0.15,
     });

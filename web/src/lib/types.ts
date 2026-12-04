@@ -82,7 +82,15 @@ export interface VaultDocument {
   sizeBytes: number;
   source: "upload" | "google_drive" | "voice_intake";
   driveFileId?: string;
-  category: "resume" | "transcript" | "certificate" | "experience_letter" | "portfolio" | "identity" | "other";
+  category:
+    | "resume"
+    | "photo"
+    | "transcript"
+    | "certificate"
+    | "experience_letter"
+    | "portfolio"
+    | "identity"
+    | "other";
   extractedText: string;
   rawBase64?: string;
   status: "indexed" | "pending" | "error";

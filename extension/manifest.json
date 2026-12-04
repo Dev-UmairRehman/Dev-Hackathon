@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AutoApply AI Copilot — AI Application Agent",
   "version": "1.0.1",
-  "description": "Auto-pairs with AutoApply AI, inspects live job & scholarship forms, maps your verified Google Drive Vault profile via Gemini, and assists with human-reviewed autofill.",
+  "description": "Auto-pairs with AutoApply AI, inspects live job & scholarship forms, maps your uploaded Profile & documents via Gemini, and assists with human-reviewed autofill.",
   "permissions": [
     "activeTab",
     "scripting",

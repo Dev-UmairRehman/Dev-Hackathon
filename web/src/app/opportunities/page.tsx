@@ -483,17 +483,17 @@ export default function OpportunitiesPage() {
                   <div className="rounded-xl bg-[#fdf4f3] border border-[#eccbc6] p-4 space-y-2 text-xs text-[#8d3329]">
                     <div className="font-semibold flex items-center gap-2 text-[#6e241c]">
                       <AlertTriangle className="h-4 w-4 text-[#9f3a2f] shrink-0" />
-                      Required by this form but missing in your Google Drive:
+                      Required by this form but missing in your Profile:
                     </div>
                     <p>
                       Please upload{" "}
-                      <strong>{selected.missingRequiredUploads.join(", ")}</strong> to your Google Drive and sync Data Vault so AutoApply AI can fetch and attach it.
+                      <strong>{selected.missingRequiredUploads.join(", ")}</strong> in your Profile tab so AutoApply AI can fetch and attach it automatically.
                     </p>
                     <Link
-                      href="/vault"
+                      href="/profile"
                       className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#9f3a2f] hover:bg-[#7d2c23] text-white font-semibold"
                     >
-                      Upload to Google Drive &amp; Sync
+                      Upload in Profile
                     </Link>
                   </div>
                 )}

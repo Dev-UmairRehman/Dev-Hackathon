@@ -2,20 +2,20 @@
 
 **One Profile. Every Opportunity. Zero Repetitive Form Filling.**
 
-AutoApply AI connects to your Google Drive and uploaded documents to build an evidence-grounded identity profile, discovers and scores live opportunities, tailors CVs and application answers, and assists with dynamic form filling through a Chrome Extension while requiring human review before submission.
+AutoApply AI turns your uploaded documents (resumes, experience letters, certificates, transcripts, and photos) into an evidence-grounded identity profile, discovers and scores live opportunities, tailors CVs and application answers, and assists with dynamic form filling through a Chrome Extension while requiring human review before submission.
 
 ---
 
 ## Architecture
 
 1. **AutoApply AI Web App & AI Agents (`web/`)**
-   - **Data Vault & Google Drive Sync (`/vault`, `src/lib/drive.ts`, `src/lib/agents/profileAgent.ts`)**: Connects Google Drive OAuth2 credentials per user, syncs Drive docs/PDFs/images alongside uploaded files and English/Urdu voice intake, extracts structured profile fields via `@google/genai`, and attaches document citations (`citations[]`).
-   - **Opportunity Discovery & Analyzer (`/opportunities`, `src/lib/agents/discoveryAgent.ts`, `src/lib/agents/eligibilityAgent.ts`)**: Fetches live remote roles from Remotive and Arbeitnow, analyzes pasted descriptions, public URLs, or screenshots, flags missing required uploads in Google Drive, and scores eligibility against your verified profile.
+   - **Profile & Document Hub (`/profile`, `src/lib/agents/profileAgent.ts`)**: Upload PDFs, DOCX resumes, photos, certificates, transcripts, or pasted text alongside English/Urdu voice intake; extracts structured profile fields via `@google/genai` and attaches document citations (`citations[]`).
+   - **Opportunity Discovery & Analyzer (`/opportunities`, `src/lib/agents/discoveryAgent.ts`, `src/lib/agents/eligibilityAgent.ts`)**: Fetches live remote roles from Remotive and Arbeitnow, analyzes pasted descriptions, public URLs, or screenshots, flags missing required uploads in your Profile, and scores eligibility against your verified profile.
    - **Approval Queue & Tailored CV Studio (`/applications`)**: Generates tailored CVs and cover letters, tracks prepared answers, and uses Safe Copilot mode on restricted platforms like LinkedIn.
    - **Persistence (`src/lib/db.ts`)**: Uses Supabase PostgreSQL (`web/supabase/schema.sql`) or falls back to local `node:sqlite`.
 
 2. **AutoApply AI Chrome Extension (`extension/`)**
-   - **Manifest V3 Side Panel (`sidepanel.html`, `sidepanel.js`)** + **DOM Inspector & Autofill (`content.js`)**: Maps form inputs and file uploads on live pages using your Verified Profile and Google Drive Vault, pauses on CAPTCHAs or restricted checks, and logs submitted applications back to your dashboard.
+   - **Manifest V3 Side Panel (`sidepanel.html`, `sidepanel.js`)** + **DOM Inspector & Autofill (`content.js`)**: Maps form inputs and attaches uploaded Profile files (`DataTransfer`) on live pages, pauses on CAPTCHAs or restricted checks, and logs submitted applications back to your dashboard.
 
 ---
 
@@ -25,11 +25,11 @@ AutoApply AI connects to your Google Drive and uploaded documents to build an ev
 ```bash
 cd web
 cp .env.example .env.local
-# Set GEMINI_API_KEY and optional DATABASE_URL / GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
+# Set GEMINI_API_KEY and optional SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY
 npm install
 npm run dev
 ```
-Open `http://localhost:3000` (start in Data Vault at `http://localhost:3000/vault` to connect Google Drive).
+Open `http://localhost:3000` (start in **Profile** at `http://localhost:3000/profile` to upload your resume, documents, or details).
 
 ### 2. Load the Chrome Extension
 1. Open Chrome and navigate to `chrome://extensions`

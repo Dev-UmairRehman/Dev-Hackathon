@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  Cloud,
   Compass,
   FileCheck2,
-  FolderLock,
+  FolderOpen,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import type {
   AgentTraceStep,
@@ -29,8 +29,6 @@ export default function DashboardPage() {
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [logs, setLogs] = useState<AgentTraceStep[]>([]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
-  const [driveConnected, setDriveConnected] = useState(false);
-  const [driveEmail, setDriveEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -42,7 +40,6 @@ export default function DashboardPage() {
           "/api/agent/discover",
           "/api/applications",
           "/api/health",
-          "/api/google-drive/auth?status=1",
         ];
         const results = await Promise.allSettled(
           urls.map(async (u) => {
@@ -58,7 +55,6 @@ export default function DashboardPage() {
         const oppJson = val(2);
         const appJson = val(3);
         const healthJson = val(4);
-        const driveJson = val(5);
 
         if (profJson) {
           setProfile(profJson.profile);
@@ -68,10 +64,6 @@ export default function DashboardPage() {
         if (oppJson) setOpportunities(oppJson.opportunities || []);
         if (appJson) setApplications(appJson.applications || []);
         if (healthJson) setHealth(healthJson);
-        if (driveJson) {
-          setDriveConnected(Boolean(driveJson.connected));
-          setDriveEmail(driveJson.userEmail || null);
-        }
       } finally {
         setLoading(false);
       }
@@ -80,6 +72,9 @@ export default function DashboardPage() {
 
   const pendingReview = applications.filter((a) => a.status === "ready_for_review");
   const submitted = applications.filter((a) => a.status === "submitted");
+  const hasProfile = Boolean(
+    profile?.personal.fullName.trim() || docs.length > 0 || (profile?.skills.length || 0) > 0
+  );
 
   return (
     <div className="space-y-6">
@@ -93,9 +88,9 @@ export default function DashboardPage() {
           <p className="text-sm text-[#6f7a74] mt-1">
             {profile?.personal.fullName
               ? `Active Profile: ${profile.personal.fullName}`
-              : driveConnected
-                ? "Google Drive connected — open Data Vault to sync & summarize your documents."
-                : "No profile yet — open Data Vault to connect your Google Drive."}
+              : docs.length > 0
+                ? `${docs.length} file(s) uploaded — open Profile to review your extracted details.`
+                : "No profile yet — open Profile to upload your resume, photo, certificates, or details."}
           </p>
         </div>
 
@@ -126,10 +121,10 @@ export default function DashboardPage() {
           </span>
 
           <Link
-            href="/vault"
+            href="/profile"
             className="px-5 py-2 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white font-semibold text-xs transition"
           >
-            {profile?.personal.fullName ? "Edit Profile / Vault" : "Setup Profile"}
+            {hasProfile ? "Edit Profile" : "Setup Profile"}
           </Link>
         </div>
       </div>
@@ -137,28 +132,28 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
           <div className="flex items-center justify-between">
-            <span className="eyebrow text-[#6f7a74]">Google Drive</span>
+            <span className="eyebrow text-[#6f7a74]">Profile</span>
             <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
-              <Cloud className="h-4 w-4" />
+              <UserCheck className="h-4 w-4" />
             </div>
           </div>
           <div
             className={`display mt-3 text-xl ${
-              driveConnected ? "text-[#315c4c]" : "text-[#171717]"
+              hasProfile ? "text-[#315c4c]" : "text-[#171717]"
             }`}
           >
-            {loading ? "—" : driveConnected ? "Connected" : "Not Connected"}
+            {loading ? "—" : hasProfile ? "Ready" : "Not Set"}
           </div>
           <div className="text-xs text-[#6f7a74] mt-1 truncate">
-            {driveEmail || "Connect in Data Vault"}
+            {profile?.personal.email || "Upload files in Profile"}
           </div>
         </div>
 
         <div className="rounded-[16px] bg-white border border-[#e4dfd3] hover:border-[#315c4c]/45 transition p-5">
           <div className="flex items-center justify-between">
-            <span className="eyebrow text-[#6f7a74]">Vault Docs</span>
+            <span className="eyebrow text-[#6f7a74]">Uploaded Files</span>
             <div className="size-9 rounded-[10px] bg-[#efebe1] text-[#315c4c] flex items-center justify-center">
-              <FolderLock className="h-4 w-4" />
+              <FolderOpen className="h-4 w-4" />
             </div>
           </div>
           <div className="display mt-3 text-2xl text-[#171717]">

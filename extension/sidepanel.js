@@ -482,7 +482,7 @@ fillBtn.addEventListener("click", async () => {
 
     if (missingUploads.length > 0) {
       showStatus(
-        `Filled ${totalFilled} fields (${totalVerified} verified). Missing in Google Drive: ${missingUploads.join(", ")} — upload to your Drive & sync Data Vault.`
+        `Filled ${totalFilled} fields (${totalVerified} verified). Missing in Profile: ${missingUploads.join(", ")} — upload it in your Profile tab so AutoApply AI can attach it.`
       );
     } else {
       showStatus(
