@@ -4,12 +4,13 @@ import { isGoogleDriveConfigured } from "@/lib/drive";
 import { isGeminiConfigured } from "@/lib/gemini";
 
 export async function GET() {
+  const googleDriveConfigured = await isGoogleDriveConfigured();
   return NextResponse.json({
     ok: true,
     service: "ApplyOS Backend",
     databaseBackend: getDatabaseBackend(),
     geminiConfigured: isGeminiConfigured(),
-    googleDriveConfigured: await isGoogleDriveConfigured(),
+    googleDriveConfigured,
     timestamp: new Date().toISOString(),
   });
 }

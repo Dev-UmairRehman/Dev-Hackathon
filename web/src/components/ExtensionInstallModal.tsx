@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, FolderOpen, Puzzle, X } from "lucide-react";
 
 export interface ExtensionInfo {
+  isLocalHost?: boolean;
   hasLocalFolder: boolean;
   localExtensionPath: string;
   chromeWebStoreUrl: string;
+  repoUrl?: string;
 }
 
 export function useExtensionInfo() {
@@ -78,7 +80,9 @@ export function ExtensionInstallModal({
 
   const backendUrl =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-  const localPath = resolvedInfo?.localExtensionPath || "extension";
+  const localPath = resolvedInfo?.localExtensionPath || "";
+  const repoUrl =
+    resolvedInfo?.repoUrl || "https://github.com/Dev-UmairRehman/Dev-Hackathon";
 
   async function copyValue(key: string, value: string) {
     try {
@@ -116,34 +120,51 @@ export function ExtensionInstallModal({
           </button>
         </div>
 
-        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
-          <div className="flex items-center justify-between gap-2 text-emerald-300 font-semibold">
-            <span className="inline-flex items-center gap-1.5">
-              <FolderOpen className="h-3.5 w-3.5" />
-              Unpacked Extension Folder (Ready to Load)
-            </span>
-            {copiedKey === "ext_path" && (
-              <span className="text-[11px] text-emerald-200">Copied to clipboard!</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 truncate rounded bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-[11px] text-emerald-200">
-              {localPath}
-            </code>
-            <button
-              type="button"
-              onClick={() => copyValue("ext_path", localPath)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[11px] cursor-pointer shrink-0"
-            >
-              {copiedKey === "ext_path" ? (
-                <Check className="h-3 w-3" />
-              ) : (
-                <Copy className="h-3 w-3" />
+        {localPath ? (
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-emerald-300 font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <FolderOpen className="h-3.5 w-3.5" />
+                Unpacked Extension Folder (Ready to Load)
+              </span>
+              {copiedKey === "ext_path" && (
+                <span className="text-[11px] text-emerald-200">Copied to clipboard!</span>
               )}
-              Copy Path
-            </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 truncate rounded bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                {localPath}
+              </code>
+              <button
+                type="button"
+                onClick={() => copyValue("ext_path", localPath)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[11px] cursor-pointer shrink-0"
+              >
+                {copiedKey === "ext_path" ? (
+                  <Check className="h-3 w-3" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                Copy Path
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 p-3.5 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-300">
+              Load the <code className="text-sky-300">extension/</code> folder from the project repo in Chrome:
+            </span>
+            <a
+              href={repoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold shrink-0"
+            >
+              <span>Open Repo</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        )}
 
         <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3 text-xs text-slate-300">
           <ol className="list-decimal list-inside space-y-2.5 leading-relaxed">
@@ -170,7 +191,8 @@ export function ExtensionInstallModal({
               </div>
             </li>
             <li>
-              Click <strong>Load unpacked</strong> in Chrome and paste the folder path copied above.
+              Click <strong>Load unpacked</strong> in Chrome and select the {localPath ? "copied " : ""}
+              <code className="text-sky-300">extension/</code> folder.
             </li>
             <li className="space-y-1.5">
               <span>

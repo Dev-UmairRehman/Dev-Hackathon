@@ -1,4 +1,5 @@
 import { getOAuthToken } from "./db";
+import { extractDocxText } from "./docx";
 
 export interface GoogleDriveTokenData {
   access_token: string;
@@ -29,15 +30,19 @@ export async function getResolvedDriveConfig(origin?: string): Promise<{
   source: "dashboard" | "env" | "none";
 }> {
   const saved = await getOAuthToken<GoogleDriveAppConfig>("google_drive_config");
-  const fallbackRedirect =
-    process.env.GOOGLE_REDIRECT_URI ||
-    `${origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/google-drive/callback`;
+  const fallbackRedirect = origin
+    ? `${origin}/api/google-drive/callback`
+    : process.env.GOOGLE_REDIRECT_URI ||
+      `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/google-drive/callback`;
 
   if (saved?.clientId && saved?.clientSecret) {
+    const useSavedRedirect =
+      Boolean(saved.redirectUri?.trim()) &&
+      (!origin || origin.includes("localhost") || !saved.redirectUri?.includes("localhost"));
     return {
       clientId: saved.clientId.trim(),
       clientSecret: saved.clientSecret.trim(),
-      redirectUri: saved.redirectUri?.trim() || fallbackRedirect,
+      redirectUri: useSavedRedirect ? saved.redirectUri!.trim() : fallbackRedirect,
       source: "dashboard",
     };
   }
@@ -174,7 +179,7 @@ export async function refreshGoogleAccessToken(
 
 export async function listDriveDocuments(accessToken: string): Promise<DriveFileSummary[]> {
   const query = encodeURIComponent(
-    "trashed = false and (mimeType = 'application/pdf' or mimeType = 'application/vnd.google-apps.document' or mimeType = 'text/plain' or mimeType contains 'image/')"
+    "trashed = false and (mimeType = 'application/pdf' or mimeType = 'application/vnd.google-apps.document' or mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' or mimeType = 'text/plain' or mimeType contains 'image/')"
   );
   const url = `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=30&fields=files(id,name,mimeType,size,modifiedTime)&orderBy=modifiedTime%20desc`;
 
@@ -228,6 +233,19 @@ export async function downloadDriveFile(
       text,
       mimeType: file.mimeType,
       sizeBytes: buffer.length,
+    };
+  }
+
+  if (
+    file.mimeType ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    /\.docx$/i.test(file.name)
+  ) {
+    const text = extractDocxText(buffer);
+    return {
+      text: text || `[Word document synced from Google Drive: ${file.name}]`,
+      mimeType: "text/plain",
+      sizeBytes: Buffer.byteLength(text || "", "utf8") || buffer.length,
     };
   }
 

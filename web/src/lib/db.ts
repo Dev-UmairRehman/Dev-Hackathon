@@ -11,15 +11,30 @@ import type {
   VaultDocument,
 } from "./types";
 
+export type DatabaseBackend = "supabase-postgres" | "supabase-rest" | "sqlite";
+
 const DB_PATH =
   process.env.APPLYOS_DB_PATH || path.join(process.cwd(), "data", "applyos.db");
 
 let sqliteInstance: DatabaseSync | null = null;
 let pgPool: Pool | null = null;
 let pgInitPromise: Promise<void> | null = null;
+let pgDisabled = false;
 
-export function getDatabaseBackend(): "supabase-postgres" | "sqlite" {
-  return process.env.DATABASE_URL ? "supabase-postgres" : "sqlite";
+function hasSupabaseRest(): boolean {
+  return Boolean(
+    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  );
+}
+
+export function getDatabaseBackend(): DatabaseBackend {
+  if (process.env.DATABASE_URL?.trim() && !pgDisabled) {
+    return "supabase-postgres";
+  }
+  if (hasSupabaseRest()) {
+    return "supabase-rest";
+  }
+  return "sqlite";
 }
 
 function getPgPool(): Pool {
@@ -28,6 +43,7 @@ function getPgPool(): Pool {
     connectionString: process.env.DATABASE_URL,
     ssl: { rejectUnauthorized: false },
     max: 5,
+    connectionTimeoutMillis: 4000,
   });
   return pgPool;
 }
@@ -68,6 +84,31 @@ export function createEmptyProfile(): UserProfile {
     missingInfoWarnings: [],
     updatedAt: new Date().toISOString(),
   };
+}
+
+async function resolveBackend(): Promise<DatabaseBackend> {
+  const candidate = getDatabaseBackend();
+  if (candidate !== "supabase-postgres") return candidate;
+
+  try {
+    await ensurePgReady();
+    return "supabase-postgres";
+  } catch (err) {
+    if (hasSupabaseRest()) {
+      console.warn(
+        "Direct PostgreSQL connection failed; falling back to Supabase REST API:",
+        err instanceof Error ? err.message : String(err)
+      );
+      pgDisabled = true;
+      pgInitPromise = null;
+      if (pgPool) {
+        pgPool.end().catch(() => {});
+        pgPool = null;
+      }
+      return "supabase-rest";
+    }
+    throw err;
+  }
 }
 
 async function ensurePgReady(): Promise<Pool> {
@@ -121,14 +162,14 @@ async function ensurePgReady(): Promise<Pool> {
           timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
-      const res = await pool.query("SELECT COUNT(*)::int AS count FROM profiles");
-      if ((res.rows[0]?.count ?? 0) === 0) {
+
+      const check = await pool.query("SELECT COUNT(*)::int AS count FROM profiles");
+      if (check.rows[0].count === 0) {
         const empty = createEmptyProfile();
-        await pool.query("INSERT INTO profiles (id, data, updated_at) VALUES ($1, $2::jsonb, $3)", [
-          "default",
-          JSON.stringify(empty),
-          empty.updatedAt,
-        ]);
+        await pool.query(
+          "INSERT INTO profiles (id, data, updated_at) VALUES ($1, $2::jsonb, $3)",
+          ["default", JSON.stringify(empty), empty.updatedAt]
+        );
       }
     })();
   }
@@ -136,15 +177,51 @@ async function ensurePgReady(): Promise<Pool> {
   return pool;
 }
 
+async function restRequest<T = unknown>(
+  pathWithQuery: string,
+  options: {
+    method?: "GET" | "POST" | "DELETE";
+    body?: unknown;
+    prefer?: string;
+  } = {}
+): Promise<T> {
+  const baseUrl = process.env.SUPABASE_URL!.trim().replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!.trim();
+  const headers: Record<string, string> = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  if (options.prefer) {
+    headers.Prefer = options.prefer;
+  }
+
+  const res = await fetch(`${baseUrl}/rest/v1/${pathWithQuery}`, {
+    method: options.method || "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase REST error (${res.status}): ${errText}`);
+  }
+
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
 function getSqliteDb(): DatabaseSync {
   if (sqliteInstance) return sqliteInstance;
+
   const dir = path.dirname(DB_PATH);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+
   const db = new DatabaseSync(DB_PATH);
   db.exec(`
-    PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS profiles (
       id TEXT PRIMARY KEY,
       data TEXT NOT NULL,
@@ -206,7 +283,8 @@ function getSqliteDb(): DatabaseSync {
 
 export async function clearWorkspace(): Promise<UserProfile> {
   const empty = createEmptyProfile();
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       "TRUNCATE profiles, documents, opportunities, applications, smart_memory, agent_logs RESTART IDENTITY"
@@ -216,6 +294,21 @@ export async function clearWorkspace(): Promise<UserProfile> {
       JSON.stringify(empty),
       empty.updatedAt,
     ]);
+    return empty;
+  }
+  if (backend === "supabase-rest") {
+    await Promise.all([
+      restRequest("documents?id=not.is.null", { method: "DELETE", prefer: "return=minimal" }),
+      restRequest("opportunities?id=not.is.null", { method: "DELETE", prefer: "return=minimal" }),
+      restRequest("applications?id=not.is.null", { method: "DELETE", prefer: "return=minimal" }),
+      restRequest("smart_memory?id=not.is.null", { method: "DELETE", prefer: "return=minimal" }),
+      restRequest("agent_logs?id=gt.0", { method: "DELETE", prefer: "return=minimal" }),
+    ]);
+    await restRequest("profiles?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { id: "default", data: empty, updated_at: empty.updatedAt },
+    });
     return empty;
   }
   const db = getSqliteDb();
@@ -231,11 +324,17 @@ export async function clearWorkspace(): Promise<UserProfile> {
 }
 
 export async function getProfile(): Promise<UserProfile> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM profiles WHERE id = 'default'");
-    if (!res.rows[0]) return createEmptyProfile();
-    return res.rows[0].data as UserProfile;
+    return res.rows[0] ? (res.rows[0].data as UserProfile) : createEmptyProfile();
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: UserProfile }>>(
+      "profiles?id=eq.default&select=data"
+    );
+    return rows[0]?.data || createEmptyProfile();
   }
   const db = getSqliteDb();
   const row = db.prepare("SELECT data FROM profiles WHERE id = 'default'").get() as
@@ -246,13 +345,22 @@ export async function getProfile(): Promise<UserProfile> {
 
 export async function saveProfile(profile: UserProfile): Promise<UserProfile> {
   const updated = { ...profile, id: "default", updatedAt: new Date().toISOString() };
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO profiles (id, data, updated_at) VALUES ('default', $1::jsonb, $2)
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
       [JSON.stringify(updated), updated.updatedAt]
     );
+    return updated;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("profiles?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { id: "default", data: updated, updated_at: updated.updatedAt },
+    });
     return updated;
   }
   const db = getSqliteDb();
@@ -264,10 +372,16 @@ export async function saveProfile(profile: UserProfile): Promise<UserProfile> {
 }
 
 export async function listDocuments(): Promise<VaultDocument[]> {
-  if (getDatabaseBackend() === "supabase-postgres") {
-    const pool = await ensurePgReady();
-    const res = await pool.query("SELECT * FROM documents ORDER BY created_at DESC");
-    return res.rows.map((r) => ({
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres" || backend === "supabase-rest") {
+    const rows =
+      backend === "supabase-postgres"
+        ? (await (await ensurePgReady()).query("SELECT * FROM documents ORDER BY created_at DESC")).rows
+        : await restRequest<Array<Record<string, unknown>>>(
+            "documents?select=*&order=created_at.desc"
+          );
+
+    return rows.map((r) => ({
       id: r.id as string,
       name: r.name as string,
       mimeType: r.mime_type as string,
@@ -311,7 +425,8 @@ export async function listDocuments(): Promise<VaultDocument[]> {
 }
 
 export async function saveDocument(doc: VaultDocument): Promise<VaultDocument> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO documents (id, name, mime_type, size_bytes, source, drive_file_id, category, extracted_text, raw_base64, status, created_at)
@@ -335,6 +450,26 @@ export async function saveDocument(doc: VaultDocument): Promise<VaultDocument> {
         doc.createdAt,
       ]
     );
+    return doc;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("documents?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: {
+        id: doc.id,
+        name: doc.name,
+        mime_type: doc.mimeType,
+        size_bytes: doc.sizeBytes,
+        source: doc.source,
+        drive_file_id: doc.driveFileId ?? null,
+        category: doc.category,
+        extracted_text: doc.extractedText,
+        raw_base64: doc.rawBase64 ?? null,
+        status: doc.status,
+        created_at: doc.createdAt,
+      },
+    });
     return doc;
   }
   const db = getSqliteDb();
@@ -363,9 +498,17 @@ export async function saveDocument(doc: VaultDocument): Promise<VaultDocument> {
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query("DELETE FROM documents WHERE id = $1", [id]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`documents?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
     return;
   }
   const db = getSqliteDb();
@@ -373,10 +516,17 @@ export async function deleteDocument(id: string): Promise<void> {
 }
 
 export async function listOpportunities(): Promise<Opportunity[]> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM opportunities ORDER BY created_at DESC");
     return res.rows.map((r) => r.data as Opportunity);
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: Opportunity }>>(
+      "opportunities?select=data&order=created_at.desc"
+    );
+    return rows.map((r) => r.data);
   }
   const db = getSqliteDb();
   const rows = db.prepare("SELECT data FROM opportunities ORDER BY created_at DESC").all() as Array<{
@@ -386,13 +536,22 @@ export async function listOpportunities(): Promise<Opportunity[]> {
 }
 
 export async function saveOpportunity(opp: Opportunity): Promise<Opportunity> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO opportunities (id, data, created_at) VALUES ($1, $2::jsonb, $3)
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
       [opp.id, JSON.stringify(opp), opp.createdAt]
     );
+    return opp;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("opportunities?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { id: opp.id, data: opp, created_at: opp.createdAt },
+    });
     return opp;
   }
   const db = getSqliteDb();
@@ -404,10 +563,17 @@ export async function saveOpportunity(opp: Opportunity): Promise<Opportunity> {
 }
 
 export async function listApplications(): Promise<ApplicationRecord[]> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM applications ORDER BY updated_at DESC");
     return res.rows.map((r) => r.data as ApplicationRecord);
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: ApplicationRecord }>>(
+      "applications?select=data&order=updated_at.desc"
+    );
+    return rows.map((r) => r.data);
   }
   const db = getSqliteDb();
   const rows = db.prepare("SELECT data FROM applications ORDER BY updated_at DESC").all() as Array<{
@@ -417,10 +583,17 @@ export async function listApplications(): Promise<ApplicationRecord[]> {
 }
 
 export async function getApplication(id: string): Promise<ApplicationRecord | null> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM applications WHERE id = $1", [id]);
     return res.rows[0] ? (res.rows[0].data as ApplicationRecord) : null;
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: ApplicationRecord }>>(
+      `applications?id=eq.${encodeURIComponent(id)}&select=data`
+    );
+    return rows[0]?.data || null;
   }
   const db = getSqliteDb();
   const row = db.prepare("SELECT data FROM applications WHERE id = ?").get(id) as
@@ -431,13 +604,22 @@ export async function getApplication(id: string): Promise<ApplicationRecord | nu
 
 export async function saveApplication(app: ApplicationRecord): Promise<ApplicationRecord> {
   const updated = { ...app, updatedAt: new Date().toISOString() };
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO applications (id, data, updated_at) VALUES ($1, $2::jsonb, $3)
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
       [updated.id, JSON.stringify(updated), updated.updatedAt]
     );
+    return updated;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("applications?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { id: updated.id, data: updated, updated_at: updated.updatedAt },
+    });
     return updated;
   }
   const db = getSqliteDb();
@@ -449,9 +631,17 @@ export async function saveApplication(app: ApplicationRecord): Promise<Applicati
 }
 
 export async function deleteApplication(id: string): Promise<void> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query("DELETE FROM applications WHERE id = $1", [id]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`applications?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
     return;
   }
   const db = getSqliteDb();
@@ -459,10 +649,17 @@ export async function deleteApplication(id: string): Promise<void> {
 }
 
 export async function listSmartMemory(): Promise<SmartMemoryItem[]> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM smart_memory ORDER BY updated_at DESC");
     return res.rows.map((r) => r.data as SmartMemoryItem);
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: SmartMemoryItem }>>(
+      "smart_memory?select=data&order=updated_at.desc"
+    );
+    return rows.map((r) => r.data);
   }
   const db = getSqliteDb();
   const rows = db.prepare("SELECT data FROM smart_memory ORDER BY updated_at DESC").all() as Array<{
@@ -473,13 +670,22 @@ export async function listSmartMemory(): Promise<SmartMemoryItem[]> {
 
 export async function saveSmartMemory(item: SmartMemoryItem): Promise<SmartMemoryItem> {
   const ts = item.lastUsedAt || item.createdAt;
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO smart_memory (id, data, updated_at) VALUES ($1, $2::jsonb, $3)
        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
       [item.id, JSON.stringify(item), ts]
     );
+    return item;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("smart_memory?on_conflict=id", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { id: item.id, data: item, updated_at: ts },
+    });
     return item;
   }
   const db = getSqliteDb();
@@ -491,9 +697,17 @@ export async function saveSmartMemory(item: SmartMemoryItem): Promise<SmartMemor
 }
 
 export async function deleteSmartMemory(id: string): Promise<void> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query("DELETE FROM smart_memory WHERE id = $1", [id]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`smart_memory?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
     return;
   }
   const db = getSqliteDb();
@@ -505,13 +719,22 @@ export async function saveOAuthToken(
   data: Record<string, unknown>
 ): Promise<void> {
   const now = new Date().toISOString();
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       `INSERT INTO oauth_tokens (provider, data, updated_at) VALUES ($1, $2::jsonb, $3)
        ON CONFLICT (provider) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
       [provider, JSON.stringify(data), now]
     );
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("oauth_tokens?on_conflict=provider", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: { provider, data, updated_at: now },
+    });
     return;
   }
   const db = getSqliteDb();
@@ -524,10 +747,17 @@ export async function saveOAuthToken(
 export async function getOAuthToken<T = Record<string, unknown>>(
   provider: string
 ): Promise<T | null> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query("SELECT data FROM oauth_tokens WHERE provider = $1", [provider]);
     return res.rows[0] ? (res.rows[0].data as T) : null;
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<{ data: T }>>(
+      `oauth_tokens?provider=eq.${encodeURIComponent(provider)}&select=data`
+    );
+    return rows[0]?.data || null;
   }
   const db = getSqliteDb();
   const row = db.prepare("SELECT data FROM oauth_tokens WHERE provider = ?").get(provider) as
@@ -537,9 +767,17 @@ export async function getOAuthToken<T = Record<string, unknown>>(
 }
 
 export async function deleteOAuthToken(provider: string): Promise<void> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query("DELETE FROM oauth_tokens WHERE provider = $1", [provider]);
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest(`oauth_tokens?provider=eq.${encodeURIComponent(provider)}`, {
+      method: "DELETE",
+      prefer: "return=minimal",
+    });
     return;
   }
   const db = getSqliteDb();
@@ -547,12 +785,26 @@ export async function deleteOAuthToken(provider: string): Promise<void> {
 }
 
 export async function logAgentStep(step: AgentTraceStep): Promise<void> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     await pool.query(
       "INSERT INTO agent_logs (agent, action, detail, timestamp) VALUES ($1, $2, $3, $4)",
       [step.agent, step.action, step.detail, step.timestamp]
     );
+    return;
+  }
+  if (backend === "supabase-rest") {
+    await restRequest("agent_logs", {
+      method: "POST",
+      prefer: "return=minimal",
+      body: {
+        agent: step.agent,
+        action: step.action,
+        detail: step.detail,
+        timestamp: step.timestamp,
+      },
+    });
     return;
   }
   const db = getSqliteDb();
@@ -562,13 +814,25 @@ export async function logAgentStep(step: AgentTraceStep): Promise<void> {
 }
 
 export async function listAgentLogs(limit = 20): Promise<AgentTraceStep[]> {
-  if (getDatabaseBackend() === "supabase-postgres") {
+  const backend = await resolveBackend();
+  if (backend === "supabase-postgres") {
     const pool = await ensurePgReady();
     const res = await pool.query(
       "SELECT agent, action, detail, timestamp FROM agent_logs ORDER BY id DESC LIMIT $1",
       [limit]
     );
     return res.rows.map((r) => ({
+      agent: r.agent as string,
+      action: r.action as string,
+      detail: r.detail as string,
+      timestamp: new Date(r.timestamp as string).toISOString(),
+    }));
+  }
+  if (backend === "supabase-rest") {
+    const rows = await restRequest<Array<Record<string, unknown>>>(
+      `agent_logs?select=agent,action,detail,timestamp&order=id.desc&limit=${Math.max(1, limit)}`
+    );
+    return rows.map((r) => ({
       agent: r.agent as string,
       action: r.action as string,
       detail: r.detail as string,

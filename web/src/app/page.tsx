@@ -20,7 +20,7 @@ import type {
 } from "@/lib/types";
 
 interface HealthInfo {
-  databaseBackend: "supabase-postgres" | "sqlite";
+  databaseBackend: "supabase-postgres" | "supabase-rest" | "sqlite";
   geminiConfigured: boolean;
   googleDriveConfigured: boolean;
 }
@@ -100,7 +100,10 @@ export default function CommandCenterPage() {
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border bg-slate-900 text-slate-300 border-slate-800">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            {health?.databaseBackend === "supabase-postgres" ? "Supabase" : "SQLite"}
+            {health?.databaseBackend === "supabase-postgres" ||
+            health?.databaseBackend === "supabase-rest"
+              ? "Supabase"
+              : "SQLite"}
           </span>
 
           <Link

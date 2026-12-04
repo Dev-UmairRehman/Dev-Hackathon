@@ -9,6 +9,7 @@ import {
   saveProfile,
 } from "@/lib/db";
 import { runProfileExtractionAgent } from "@/lib/agents/profileAgent";
+import { extractDocxText } from "@/lib/docx";
 import type { VaultDocument } from "@/lib/types";
 
 export async function GET() {
@@ -82,25 +83,31 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const mimeType = file.type || "application/octet-stream";
+    const isDocx =
+      mimeType ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      file.name.toLowerCase().endsWith(".docx");
     const isText =
       mimeType.startsWith("text/") ||
       file.name.endsWith(".txt") ||
       file.name.endsWith(".md") ||
       file.name.endsWith(".json");
 
-    const extractedText = isText
-      ? buffer.toString("utf8")
-      : `[Uploaded ${mimeType}: ${file.name}]`;
+    const extractedText = isDocx
+      ? extractDocxText(buffer) || `[Uploaded DOCX: ${file.name}]`
+      : isText
+        ? buffer.toString("utf8")
+        : `[Uploaded ${mimeType}: ${file.name}]`;
 
     const doc: VaultDocument = {
       id: `doc_${Date.now()}`,
       name: file.name,
-      mimeType: isText ? "text/plain" : mimeType,
+      mimeType: isText || isDocx ? "text/plain" : mimeType,
       sizeBytes: buffer.length,
       source: "upload",
       category,
       extractedText,
-      rawBase64: isText ? undefined : buffer.toString("base64"),
+      rawBase64: isText || isDocx ? undefined : buffer.toString("base64"),
       status: "indexed",
       createdAt: new Date().toISOString(),
     };

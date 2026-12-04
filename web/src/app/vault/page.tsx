@@ -723,7 +723,7 @@ export default function VaultPage() {
                 <span>{busy === "upload" ? "Uploading..." : "Upload File"}</span>
                 <input
                   type="file"
-                  accept=".pdf,.txt,.md,.png,.jpg,.jpeg"
+                  accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"
                   onChange={handleFileUpload}
                   className="hidden"
                 />
@@ -748,7 +748,7 @@ export default function VaultPage() {
           <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
               <Upload className="h-4 w-4 text-emerald-400" />
-              Upload Document (PDF / Image / Text)
+              Upload Document (PDF / DOCX / Image / Text)
             </h2>
 
             <select
@@ -767,11 +767,11 @@ export default function VaultPage() {
             <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 hover:border-sky-500/60 bg-slate-950/50 p-4 text-center cursor-pointer transition">
               <Upload className="h-5 w-5 text-sky-400 mb-1" />
               <span className="text-xs font-medium text-slate-200">
-                {busy === "upload" ? "Gemini is parsing document..." : "Choose PDF, PNG/JPG, or TXT"}
+                {busy === "upload" ? "Gemini is parsing document..." : "Choose PDF, DOCX, PNG/JPG, or TXT"}
               </span>
               <input
                 type="file"
-                accept=".pdf,.txt,.md,.png,.jpg,.jpeg"
+                accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"
                 onChange={handleFileUpload}
                 className="hidden"
               />
