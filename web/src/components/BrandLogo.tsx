@@ -41,3 +41,21 @@ export function BrandLogo({ dark = false }: { dark?: boolean }) {
     </div>
   );
 }
+
+export function ExtensionIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect
+        x="3"
+        y="4.5"
+        width="18"
+        height="15"
+        rx="3.2"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <path d="M14.5 5 V19" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="17.8" cy="9.5" r="1.45" fill="#c8a96b" />
+    </svg>
+  );
+}

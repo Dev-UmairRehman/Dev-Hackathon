@@ -4,14 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   CheckCircle2,
   CheckSquare,
   Compass,
   FolderLock,
   LayoutDashboard,
-  Puzzle,
 } from "lucide-react";
-import { BrandLogo } from "./BrandLogo";
+import { BrandLogo, ExtensionIcon } from "./BrandLogo";
 import {
   ExtensionInstallModal,
   triggerAddExtension,
@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { href: "/vault", label: "Data Vault", icon: FolderLock },
   { href: "/opportunities", label: "Opportunities", icon: Compass },
   { href: "/applications", label: "Applications", icon: CheckSquare },
+  { href: "/docs", label: "Documentation", icon: BookOpen },
 ];
 
 export function Sidebar() {
@@ -44,7 +45,7 @@ export function Sidebar() {
             onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
             className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d2cbba] bg-white text-[11px] font-semibold text-[#171717]"
           >
-            <Puzzle className="h-3.5 w-3.5 text-[#315c4c]" />
+            <ExtensionIcon className="h-3.5 w-3.5 text-[#315c4c]" />
             <span>{extConnected ? "Connected" : "Extension"}</span>
           </button>
         </div>
@@ -90,7 +91,7 @@ export function Sidebar() {
             {extConnected ? (
               <CheckCircle2 className="h-3.5 w-3.5 text-[#315c4c]" />
             ) : (
-              <Puzzle className="h-3.5 w-3.5 text-[#315c4c]" />
+              <ExtensionIcon className="h-4 w-4 text-[#315c4c]" />
             )}
             {extConnected ? "Extension Connected" : "Chrome Extension"}
           </button>

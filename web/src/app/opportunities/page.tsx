@@ -11,12 +11,12 @@ import {
   ExternalLink,
   ImagePlus,
   Loader2,
-  Puzzle,
   Search,
   Sparkles,
   Trash2,
   Wand2,
 } from "lucide-react";
+import { ExtensionIcon } from "@/components/BrandLogo";
 import {
   ExtensionInstallModal,
   triggerAddExtension,
@@ -254,7 +254,7 @@ export default function OpportunitiesPage() {
       {blockedPrompt && (
         <div className="rounded-[16px] bg-[#f9f2e4] border border-[#c8a96b]/65 p-5 space-y-3">
           <div className="flex items-start gap-3">
-            <Puzzle className="h-5 w-5 text-[#6b4e1e] shrink-0 mt-0.5" />
+            <ExtensionIcon className="h-5 w-5 text-[#6b4e1e] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-[#171717]">
                 Automated scraping is restricted on {blockedPrompt.domain || "this site"} — Use the Chrome Extension
@@ -274,7 +274,7 @@ export default function OpportunitiesPage() {
               onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white font-semibold text-xs cursor-pointer transition"
             >
-              <Puzzle className="h-3.5 w-3.5" />
+              <ExtensionIcon className="h-3.5 w-3.5" />
               {extConnected ? "Extension Connected" : "Add to Chrome Extension"}
             </button>
 
