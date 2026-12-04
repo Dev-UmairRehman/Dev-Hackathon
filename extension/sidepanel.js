@@ -24,6 +24,20 @@ chrome.storage.local.get(["applyosBackendUrl", "applyosWorkspaceKey"], (res) => 
   if (res.applyosWorkspaceKey && workspaceInput) {
     workspaceInput.value = res.applyosWorkspaceKey;
   }
+  if (res.applyosBackendUrl && res.applyosWorkspaceKey) {
+    connBadge.textContent = "Auto-Paired";
+  }
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local") return;
+  if (changes.applyosBackendUrl?.newValue) {
+    backendInput.value = changes.applyosBackendUrl.newValue;
+  }
+  if (changes.applyosWorkspaceKey?.newValue && workspaceInput) {
+    workspaceInput.value = changes.applyosWorkspaceKey.newValue;
+  }
+  connBadge.textContent = "Auto-Paired";
 });
 
 saveBackendBtn.addEventListener("click", () => {

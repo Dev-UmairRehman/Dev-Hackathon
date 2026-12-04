@@ -18,6 +18,7 @@ import {
 import {
   ExtensionInstallModal,
   triggerAddExtension,
+  useExtensionConnected,
   useExtensionInfo,
 } from "@/components/ExtensionInstallModal";
 import { SpeakButton } from "@/components/SpeakButton";
@@ -26,6 +27,7 @@ import type { Opportunity } from "@/lib/types";
 export default function OpportunitiesPage() {
   const router = useRouter();
   const extInfo = useExtensionInfo();
+  const extConnected = useExtensionConnected();
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -227,11 +229,11 @@ export default function OpportunitiesPage() {
           <div className="flex flex-wrap gap-2.5 pl-8">
             <button
               type="button"
-              onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true))}
+              onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
             >
               <Puzzle className="h-3.5 w-3.5" />
-              Add to Chrome Extension
+              {extConnected ? "Extension Connected (Open Guide)" : "Add to Chrome Extension"}
             </button>
 
             {blockedPrompt.url && (

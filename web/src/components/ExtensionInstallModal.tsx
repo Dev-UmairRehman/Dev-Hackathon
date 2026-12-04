@@ -31,11 +31,30 @@ export function useExtensionInfo() {
   return info;
 }
 
+export function useExtensionConnected() {
+  const [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      if (document.documentElement.dataset.applyosExt === "connected") {
+        setConnected(true);
+      }
+    };
+    check();
+    window.addEventListener("applyos-ext-connected", check);
+    window.postMessage({ type: "APPLYOS_PING_EXTENSION" }, "*");
+    return () => window.removeEventListener("applyos-ext-connected", check);
+  }, []);
+
+  return connected;
+}
+
 export async function triggerAddExtension(
   info: ExtensionInfo | null,
-  openModal: () => void
+  openModal: () => void,
+  alreadyConnected = false
 ) {
-  if (info?.chromeWebStoreUrl) {
+  if (!alreadyConnected && info?.chromeWebStoreUrl) {
     window.open(info.chromeWebStoreUrl, "_blank", "noopener,noreferrer");
     return;
   }
@@ -64,6 +83,7 @@ export function ExtensionInstallModal({
 }: ExtensionInstallModalProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [fetchedInfo, setFetchedInfo] = useState<ExtensionInfo | null>(null);
+  const extConnected = useExtensionConnected();
 
   const resolvedInfo = info || fetchedInfo;
 
@@ -121,6 +141,16 @@ export function ExtensionInstallModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {extConnected && (
+          <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3.5 text-xs text-emerald-200 flex items-center justify-between gap-2">
+            <span className="font-semibold flex items-center gap-2">
+              <Check className="h-4 w-4 text-emerald-400" />
+              Extension Installed &amp; Auto-Synced to Your Session
+            </span>
+            <span className="text-[11px] text-emerald-300">Ready on all tabs</span>
+          </div>
+        )}
 
         {localPath ? (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 space-y-2 text-xs">

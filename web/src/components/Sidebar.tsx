@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Bot,
   Brain,
+  CheckCircle2,
   CheckSquare,
   Compass,
   FolderLock,
@@ -15,6 +16,7 @@ import {
 import {
   ExtensionInstallModal,
   triggerAddExtension,
+  useExtensionConnected,
   useExtensionInfo,
 } from "./ExtensionInstallModal";
 
@@ -30,6 +32,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const [showExtModal, setShowExtModal] = useState(false);
   const extInfo = useExtensionInfo();
+  const extConnected = useExtensionConnected();
 
   return (
     <>
@@ -68,11 +71,19 @@ export function Sidebar() {
         <div className="hidden lg:block px-3 mt-2">
           <button
             type="button"
-            onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true))}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition cursor-pointer"
+            onClick={() => triggerAddExtension(extInfo, () => setShowExtModal(true), extConnected)}
+            className={`w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              extConnected
+                ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300"
+                : "bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/30 text-sky-300"
+            }`}
           >
-            <Puzzle className="h-3.5 w-3.5" />
-            Chrome Extension
+            {extConnected ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              <Puzzle className="h-3.5 w-3.5" />
+            )}
+            {extConnected ? "Extension Connected" : "Chrome Extension"}
           </button>
         </div>
       </aside>

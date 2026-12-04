@@ -15,6 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
+      <head>
+        <meta name="applyos-app" content="1" />
+      </head>
       <body className="min-h-screen bg-[#090d16] text-slate-100 antialiased">
         <div className="min-h-screen flex flex-col lg:flex-row">
           <Sidebar />
