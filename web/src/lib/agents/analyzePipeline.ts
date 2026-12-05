@@ -96,8 +96,8 @@ function hasMatchingVaultUpload(
       (d) => d.category === "resume" || /cv|resume/i.test(d.name)
     );
   }
-  if (/cover\s*letter|statement\s*of\s*purpose|sop|essay/i.test(req)) {
-    // AutoApply AI generates cover letter & statement dynamically
+  if (/cover\s*letter|statement\s*of\s*purpose|sop|essay|job\s*application|online\s*application|application\s*form/i.test(req)) {
+    // AutoApply AI prepares cover letters, statements, and online applications directly
     return true;
   }
 

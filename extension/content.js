@@ -286,8 +286,10 @@
 
     const focusedSelectors = [
       ".jobs-easy-apply-modal",
-      "[role='dialog'][aria-modal='true']",
-      ".artdeco-modal",
+      ".top-card-layout",
+      ".decorated-job-posting__details",
+      ".description__text",
+      ".show-more-less-html__markup",
       ".jobs-search__job-details",
       ".job-view-layout",
       ".jobs-description",
@@ -297,6 +299,8 @@
       "[data-testid*='job-details']",
       "#application-form",
       "#application_form",
+      ".artdeco-modal",
+      "[role='dialog'][aria-modal='true']",
       "main",
     ];
     const focusedParts = [];
@@ -304,7 +308,10 @@
       const node = document.querySelector(sel);
       if (node && isVisible(node)) {
         const txt = cleanNodeText(node);
-        if (txt && txt.length > 80) focusedParts.push(txt);
+        const isAuthOverlay =
+          (sel.includes("dialog") || sel.includes("modal")) &&
+          /sign in to view|join now|cookie policy/i.test(txt.slice(0, 260));
+        if (txt && txt.length > 80 && !isAuthOverlay) focusedParts.push(txt);
       }
     }
     const pageContextText = (focusedParts.join("\n\n") || cleanNodeText(document.body))

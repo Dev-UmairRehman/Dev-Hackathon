@@ -327,7 +327,7 @@ inspectBtn.addEventListener("click", async () => {
 
     lastInspection = await inspectAllFrames(tab.id);
 
-    if (lastInspection.loginRequired && lastInspection.fields.length === 0) {
+    if (lastInspection.loginRequired && lastInspection.fields.length <= 2) {
       completeAgentBanner(
         "Dynamic Form Copilot Agent",
         "Login gate detected — sign in manually first, then run inspect again.",
