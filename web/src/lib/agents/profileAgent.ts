@@ -113,13 +113,19 @@ const KNOWN_SKILLS = [
   "REST API", "GraphQL", "HTML", "CSS", "Linux",
 ];
 
+function mergeEntries<T>(oldItems: T[], newItems: T[] | undefined, key: (item: T) => string): T[] {
+  const entries = new Map(oldItems.map((item) => [key(item).toLowerCase().trim(), item]));
+  for (const item of newItems || []) entries.set(key(item).toLowerCase().trim(), item);
+  return [...entries.values()];
+}
+
 function fallbackProfileExtraction(
   documents: VaultDocument[],
   currentProfile: UserProfile,
   modelUsed: string
 ): { profile: UserProfile; mode: "fallback"; modelUsed: string } {
   const mergedText = documents.map((d) => `--- ${d.name} ---\n${d.extractedText}`).join("\n\n");
-  const primaryDoc = documents[0];
+  const primaryDoc = documents.find((doc) => doc.category === "resume") || documents.find((doc) => doc.extractedText?.trim()) || documents[0];
   const emailMatch = mergedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const phoneMatch = mergedText.match(/(\+?\d[\d\s()-]{8,16}\d)/);
   const linkedinMatch = mergedText.match(/https?:\/\/(?:www\.)?linkedin\.com\/in\/[^\s,;)]+/i);
@@ -186,6 +192,16 @@ function fallbackProfileExtraction(
   return { profile: updated, mode: "fallback", modelUsed };
 }
 
+function ensureHttpsUrl(raw?: string): string {
+  const val = (raw || "").trim();
+  if (!val) return "";
+  if (/^https?:\/\//i.test(val)) return val;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(val)) {
+    return `https://${val}`;
+  }
+  return val;
+}
+
 export async function runProfileExtractionAgent(
   documents: VaultDocument[],
   currentProfile: UserProfile
@@ -198,6 +214,8 @@ export async function runProfileExtractionAgent(
     return fallbackProfileExtraction(documents, currentProfile, "offline-parser");
   }
 
+  // Recover explicit contact details from document text if the model omits them.
+  currentProfile = fallbackProfileExtraction(documents, currentProfile, "contact-parser").profile;
   const parts: Array<string | Part> = [
     `You are the AutoApply AI Profile & Evidence Extraction Agent.
 Analyze all provided user documents (CVs, transcripts, experience letters, certificates, voice transcripts) and synthesize ONE accurate, structured identity profile.
@@ -208,14 +226,14 @@ STRICT GROUNDING RULES:
 4. List important gaps commonly needed for jobs/scholarships (e.g., IELTS/TOEFL, passport, reference letters, portfolio URL) in \`missingInfoWarnings\`.
 
 Existing Profile Preferences/Context:
-${JSON.stringify({ personal: currentProfile.personal, skills: currentProfile.skills })}
+${JSON.stringify(currentProfile)}
 
 Documents Inventory:`,
   ];
 
   for (const doc of documents) {
     parts.push(
-      `\n[Document ID: ${doc.id} | Name: ${doc.name} | Category: ${doc.category} | MimeType: ${doc.mimeType}]\nText Content:\n${doc.extractedText.slice(0, 12000)}`
+      `\n[Document ID: ${doc.id} | Name: ${doc.name} | Category: ${doc.category} | MimeType: ${doc.mimeType}]\nText Content:\n${doc.extractedText.slice(0, 48000)}`
     );
     if (
       doc.rawBase64 &&
@@ -248,7 +266,7 @@ Documents Inventory:`,
     }));
 
     const mergedProfile: UserProfile = {
-      id: "default",
+      id: currentProfile.id,
       personal: {
         fullName: data.personal.fullName || currentProfile.personal.fullName,
         email: data.personal.email || currentProfile.personal.email,
@@ -257,19 +275,19 @@ Documents Inventory:`,
         city: data.personal.city || currentProfile.personal.city,
         country: data.personal.country || currentProfile.personal.country || "",
         nationality: data.personal.nationality || currentProfile.personal.nationality || "",
-        linkedinUrl: data.personal.linkedinUrl || currentProfile.personal.linkedinUrl,
-        githubUrl: data.personal.githubUrl || currentProfile.personal.githubUrl,
-        portfolioUrl: data.personal.portfolioUrl || currentProfile.personal.portfolioUrl,
+        linkedinUrl: ensureHttpsUrl(data.personal.linkedinUrl || currentProfile.personal.linkedinUrl),
+        githubUrl: ensureHttpsUrl(data.personal.githubUrl || currentProfile.personal.githubUrl),
+        portfolioUrl: ensureHttpsUrl(data.personal.portfolioUrl || currentProfile.personal.portfolioUrl),
         summary: data.personal.summary || currentProfile.personal.summary,
       },
-      education: data.education?.length ? data.education : currentProfile.education,
-      experience: data.experience?.length ? data.experience : currentProfile.experience,
-      projects: data.projects?.length ? data.projects : currentProfile.projects,
-      skills: data.skills?.length ? data.skills : currentProfile.skills,
-      certifications: data.certifications?.length ? data.certifications : currentProfile.certifications,
-      languages: data.languages?.length ? data.languages : currentProfile.languages,
+      education: mergeEntries(currentProfile.education, data.education, (item) => `${item.institution}|${item.degree}`),
+      experience: mergeEntries(currentProfile.experience, data.experience, (item) => `${item.organization}|${item.role}|${item.startDate}`),
+      projects: mergeEntries(currentProfile.projects, data.projects, (item) => item.name),
+      skills: mergeEntries(currentProfile.skills, data.skills, (item) => item),
+      certifications: mergeEntries(currentProfile.certifications, data.certifications, (item) => item),
+      languages: mergeEntries(currentProfile.languages, data.languages, (item) => item),
       preferences: currentProfile.preferences,
-      citations: normalizedCitations,
+      citations: [...currentProfile.citations, ...normalizedCitations],
       missingInfoWarnings: data.missingInfoWarnings || [],
       updatedAt: new Date().toISOString(),
     };

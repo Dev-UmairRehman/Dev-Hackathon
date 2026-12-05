@@ -5,6 +5,7 @@ import {
 } from "@/lib/agents/eligibilityAgent";
 import {
   getProfile,
+  listApplications,
   listDocuments,
   logAgentStep,
   saveApplication,
@@ -21,6 +22,7 @@ import type {
   UserProfile,
   VaultDocument,
 } from "@/lib/types";
+import { canonicalApplicationUrl, applicationIdForUrl } from "@/lib/applicationIdentity";
 
 export interface AnalyzeRequestInput {
   url?: string;
@@ -228,6 +230,13 @@ export async function prepareAndTailorForOpportunity(
     throw new Error("Complete your Profile with your name, email and relevant skills, education or experience before preparing an application.");
   }
 
+  const existingApplications = (await listApplications()).filter((app) =>
+    canonicalApplicationUrl(app.url) === canonicalApplicationUrl(opportunity.url)
+  );
+  if (existingApplications.some((app) => app.status === "submitted")) {
+    throw new Error("Duplicate application: you already marked this job as submitted. Open Applications to review the existing record.");
+  }
+  const existingDraft = existingApplications[0];
   const refreshed = await safeFetchPublicOpportunity(opportunity.url);
   if (refreshed.ok && refreshed.text) {
     opportunity = { ...opportunity, description: refreshed.text };
@@ -249,10 +258,13 @@ export async function prepareAndTailorForOpportunity(
 
   const savedApp = await saveApplication({
     ...prepared.application,
+    id: existingDraft?.id || applicationIdForUrl(opportunity.url),
+    createdAt: existingDraft?.createdAt || prepared.application.createdAt,
+    notes: `${existingDraft ? "Duplicate detected: updated your existing draft using the latest Profile instead of creating another application. " : ""}${prepared.application.notes}`,
     tailoredCv: tailored.tailoredCv,
     ...(/take[ -]home assignment/i.test(opportunity.description) ? {
       status: "draft" as const,
-      notes: "Employer requires a take-home assignment. Complete and review the deliverables in the full listing before submitting. Generated documents do not complete that requirement.",
+      notes: `${existingDraft ? "Duplicate detected: existing draft updated from your latest Profile. " : ""}Employer requires a take-home assignment. Complete and review the deliverables in the full listing before submitting. Generated documents do not complete that requirement.`,
     } : {}),
     missingRequiredUploads,
   });

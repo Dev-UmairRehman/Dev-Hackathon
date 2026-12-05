@@ -467,7 +467,7 @@ ${JSON.stringify(input.availableDocNames)}`,
       temperature: 0.25,
     });
 
-    const normalizedAnswers: PreparedFieldAnswer[] = (data.answers || []).map((a) => ({
+    const generatedAnswers: PreparedFieldAnswer[] = (data.answers || []).map((a) => ({
       ...a,
       source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
         a.source
@@ -475,6 +475,20 @@ ${JSON.stringify(input.availableDocNames)}`,
         ? a.source
         : "ai_generated") as PreparedFieldAnswer["source"],
     }));
+
+    // Copy factual identity from the current Profile even if AI omits it.
+    const normalizedAnswers: PreparedFieldAnswer[] = questions.map((question) => {
+      const key = question.toLowerCase().replace(/[?*:]/g, "").trim();
+      const personal = input.profile.personal;
+      let value: string | undefined;
+      if (/^(full name|name|applicant name|your name|your full name|what is your (full )?name)$/.test(key)) value = personal.fullName;
+      else if (/^(email|email address|your email|your email address|what is your email( address)?)$/.test(key)) value = personal.email;
+      else if (/^(phone|phone number|mobile|mobile number|contact number)$/.test(key)) value = personal.phone;
+      if (value?.trim()) return { question, answer: value.trim(), source: "verified_profile", confidence: 1, evidenceNote: "Copied from your latest saved Profile." };
+      return generatedAnswers.find((answer) => answer.question.trim().toLowerCase() === question.trim().toLowerCase()) || {
+        question, answer: "", source: "needs_user_input", confidence: 0, evidenceNote: "No supported answer was generated. Please review this field.",
+      };
+    });
 
     const unverifiedCount = normalizedAnswers.filter(
       (a) => a.source === "needs_user_input" || a.confidence < 0.6
@@ -490,7 +504,7 @@ ${JSON.stringify(input.availableDocNames)}`,
       status: "ready_for_review",
       matchScore: input.opportunity.matchScore,
       fieldsTotal: normalizedAnswers.length,
-      fieldsCompleted: normalizedAnswers.filter((a) => a.source !== "needs_user_input").length,
+      fieldsCompleted: normalizedAnswers.filter((a) => a.source !== "needs_user_input" && a.answer.trim()).length,
       unverifiedCount,
       attachedDocuments: data.attachedDocuments || [],
       coverLetter: data.coverLetter,

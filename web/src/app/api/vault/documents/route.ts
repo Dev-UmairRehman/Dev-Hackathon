@@ -142,6 +142,28 @@ export async function POST(req: NextRequest) {
 
     await saveDocument(doc);
     const [allDocs, currentProfile] = await Promise.all([listDocuments(), getProfile()]);
+
+    // A profile headshot photo carries binary image evidence for form uploads rather than resume text.
+    if (
+      category === "photo" &&
+      mimeType.startsWith("image/") &&
+      currentProfile.personal.fullName.trim()
+    ) {
+      await logAgentStep({
+        agent: "Profile Agent",
+        action: `Stored photo ${file.name}`,
+        detail: "Profile photo ready for automatic attachment in application forms.",
+        timestamp: new Date().toISOString(),
+      });
+      return NextResponse.json({
+        ok: true,
+        document: { ...doc, rawBase64: undefined },
+        profile: currentProfile,
+        mode: "direct",
+        modelUsed: "binary-photo-vault",
+      });
+    }
+
     const extracted = await runProfileExtractionAgent(allDocs, currentProfile);
     await saveProfile(extracted.profile);
 

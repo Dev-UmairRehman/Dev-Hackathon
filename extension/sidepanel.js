@@ -867,7 +867,10 @@ logBtn.addEventListener("click", async () => {
         notes: `${submitSummary} via AutoApply AI Chrome Extension Copilot.`,
       }),
     });
-    if (!res.ok) throw new Error("Failed to log submission");
+    if (!res.ok) {
+      const failure = await res.json().catch(() => ({}));
+      throw new Error(failure.error || "Failed to log submission");
+    }
     completeAgentBanner(
       "Application Submission Agent",
       `Completed work: ${canSubmitPageForm ? "submitted form & logged" : "logged"} "${lastResponse.opportunityTitle}".`,

@@ -26,6 +26,7 @@ export default function ApplicationsPage() {
   const [filter, setFilter] = useState<string>("all");
   const [message, setMessage] = useState<string | null>(null);
   const [tailoring, setTailoring] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function loadApps() {
     const res = await fetch("/api/applications");
@@ -266,6 +267,46 @@ export default function ApplicationsPage() {
               </div>
 
               {/* Cover Letter */}
+              {selected.status !== "submitted" && selected.opportunityId && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#315c4c] hover:bg-[#efebe1] px-4 py-2 text-xs font-semibold text-[#315c4c] disabled:opacity-50 cursor-pointer transition"
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await runWithAgent(
+                        {
+                          agentName: "Application Preparation & Tailored CV Agents",
+                          runningDetail: `Regenerating cover letter, tailored CV, and Q&A from your latest Profile for "${selected.title}"...`,
+                          completedDetail: `Regenerated draft pack for "${selected.title}". Ready for your review.`,
+                          autoHideMs: 4500,
+                        },
+                        async () => {
+                          const response = await fetch("/api/agent/prepare", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ opportunityId: selected.opportunityId }),
+                          });
+                          const result = await response.json();
+                          if (!response.ok) throw new Error(result.error || "Could not refresh application");
+                          setApplications((items) =>
+                            items.map((item) => (item.id === result.application.id ? result.application : item))
+                          );
+                          setMessage("Existing draft regenerated from your latest Profile. Review the refreshed CV, cover letter and answers.");
+                          return result;
+                        }
+                      );
+                    } catch (error) {
+                      setMessage(error instanceof Error ? error.message : "Refresh failed");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Refresh draft from latest Profile (replaces generated text)
+                </button>
+              )}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="text-xs font-semibold text-[#171717]">

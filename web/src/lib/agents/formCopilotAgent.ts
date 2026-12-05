@@ -43,6 +43,16 @@ export interface VaultDocumentHint {
   hasBinary: boolean;
 }
 
+function ensureHttpsUrl(raw?: string): string {
+  const val = (raw || "").trim();
+  if (!val) return "";
+  if (/^https?:\/\//i.test(val)) return val;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(val)) {
+    return `https://${val}`;
+  }
+  return val;
+}
+
 function resolveFileFieldMapping(
   f: FormFieldInput,
   documents: VaultDocumentHint[]
@@ -152,11 +162,11 @@ function heuristicFallbackMap(
     } else if (/phone|mobile|whatsapp|contact/i.test(key)) {
       value = profile.personal.phone;
     } else if (/linkedin/i.test(key)) {
-      value = profile.personal.linkedinUrl;
+      value = ensureHttpsUrl(profile.personal.linkedinUrl);
     } else if (/github/i.test(key)) {
-      value = profile.personal.githubUrl;
+      value = ensureHttpsUrl(profile.personal.githubUrl);
     } else if (/portfolio|website/i.test(key)) {
-      value = profile.personal.portfolioUrl;
+      value = ensureHttpsUrl(profile.personal.portfolioUrl);
     } else if (/country|citizenship|nationality/i.test(key)) {
       value = /citizenship|nationality/i.test(key) ? profile.personal.nationality : profile.personal.country;
     } else if (/city|location|address/i.test(key)) {
@@ -311,17 +321,20 @@ ${JSON.stringify(input.profile)}`,
       temperature: 0.15,
     });
 
-    const fileFieldById = new Map(
-      input.fields.filter((f) => f.type === "file").map((f) => [f.id, f])
-    );
+    const fieldById = new Map(input.fields.map((f) => [f.id, f]));
 
     const normalizedMappings: MappedFormField[] = (data.mappings || []).map((m) => {
-      const fileField = fileFieldById.get(m.id);
-      if (fileField) {
-        return resolveFileFieldMapping(fileField, documents);
+      const field = fieldById.get(m.id);
+      if (field?.type === "file") {
+        return resolveFileFieldMapping(field, documents);
       }
+      const normalizedValue =
+        field?.type === "url" || /linkedin|github|portfolio|website/i.test(m.label || "")
+          ? ensureHttpsUrl(m.value)
+          : m.value;
       return {
         ...m,
+        value: normalizedValue,
         source: (["verified_profile", "smart_memory", "ai_generated", "needs_user_input"].includes(
           m.source
         )

@@ -481,6 +481,7 @@ export default function ProfilePage() {
                 <input
                   type="file"
                   multiple
+                  disabled={busy !== null}
                   accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
                   onChange={handleFileUpload}
                   className="hidden"
@@ -507,7 +508,7 @@ export default function ProfilePage() {
                 />
                 <button
                   onClick={handleAddTextNote}
-                  disabled={busy === "text" || !pasteText.trim()}
+                  disabled={busy !== null || !pasteText.trim()}
                   className="w-full py-2 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer transition"
                 >
                   Save &amp; Extract Pasted Text
@@ -541,6 +542,7 @@ export default function ProfilePage() {
               <div className="flex gap-2">
                 <button
                   onClick={startVoiceCapture}
+                  disabled={busy !== null}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold border cursor-pointer transition ${
                     listening
                       ? "bg-[#fdf4f3] text-[#8d3329] border-[#eccbc6]"
@@ -552,7 +554,7 @@ export default function ProfilePage() {
                 </button>
                 <button
                   onClick={handleSubmitVoiceUpdate}
-                  disabled={busy === "voice" || !voiceText.trim()}
+                  disabled={busy !== null || !voiceText.trim()}
                   className="flex-1 py-2 rounded-full bg-[#315c4c] hover:bg-[#14312a] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer transition"
                 >
                   Apply to Profile

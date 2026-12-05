@@ -7,6 +7,7 @@ import {
   saveApplication,
 } from "@/lib/db";
 import type { ApplicationRecord, PreparedFieldAnswer } from "@/lib/types";
+import { canonicalApplicationUrl } from "@/lib/applicationIdentity";
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
@@ -20,6 +21,15 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<ApplicationRecord>;
+    if (body.url) {
+      const existing = (await listApplications()).find((app) =>
+        app.id !== body.id && canonicalApplicationUrl(app.url) === canonicalApplicationUrl(body.url!)
+      );
+      if (existing) return NextResponse.json({
+        error: "Duplicate application: this job already has an application. Update the existing record in Applications.",
+        existingApplicationId: existing.id,
+      }, { status: 409 });
+    }
     const now = new Date().toISOString();
 
     const answers: PreparedFieldAnswer[] = body.answers || [];

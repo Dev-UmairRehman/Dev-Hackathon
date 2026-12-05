@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to prepare application" },
-      { status: 500 }
+      { status: err instanceof Error && err.message.startsWith("Duplicate application:") ? 409 : 500 }
     );
   }
 }
