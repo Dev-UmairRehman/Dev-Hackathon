@@ -50,3 +50,12 @@ test('unrelated uploads never receive the resume', async () => {
 test('resume uploads resolve the saved resume', async () => {
   assert.equal((await map('Resume', 'file', {}, documents)).vaultDocId, 'resume');
 });
+test('passport uploads accepting images never receive the headshot photo', async () => {
+  const docsWithPhoto = [
+    ...documents,
+    { id: 'photo', name: 'Umair_Rehman_Photo.jpg', mimeType: 'image/jpeg', category: 'photo', hasBinary: true },
+  ];
+  const res = await map('Valid Passport Scan', 'file', { name: 'passport', helperText: 'Accepts: .pdf,image/*' }, docsWithPhoto);
+  assert.equal(res.action, 'manual_upload');
+  assert.equal(res.vaultDocId, undefined);
+});

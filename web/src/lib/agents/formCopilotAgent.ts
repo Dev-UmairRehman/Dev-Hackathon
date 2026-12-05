@@ -57,30 +57,46 @@ function resolveFileFieldMapping(
   f: FormFieldInput,
   documents: VaultDocumentHint[]
 ): MappedFormField {
-  const key = `${f.label} ${f.name} ${f.placeholder} ${f.helperText || ""}`.toLowerCase();
+  const labelKey = `${f.label} ${f.name} ${f.placeholder}`.toLowerCase();
+  const fullKey = `${labelKey} ${f.helperText || ""}`.toLowerCase();
   const binaryDocs = documents.filter((d) => d.hasBinary);
 
   let matched: VaultDocumentHint | undefined;
-  if (/photo|image|headshot|avatar|portrait|picture|\.png|\.jpe?g|image\//i.test(key)) {
+  if (/passport|cnic|national\s*id|identity|(?:^|[^a-z])id(?:[^a-z]|$)/i.test(labelKey)) {
+    matched = binaryDocs.find(
+      (d) =>
+        d.category === "identity" ||
+        /passport|cnic|identity|(?:^|[^a-z])id(?:[^a-z]|$)/i.test(d.name)
+    );
+  } else if (/transcript|degree|diploma|marksheet/i.test(labelKey)) {
+    matched = binaryDocs.find(
+      (d) => d.category === "transcript" || /transcript|degree|diploma/i.test(d.name)
+    );
+  } else if (/certificate|ielts|toefl|award/i.test(labelKey)) {
+    matched = binaryDocs.find(
+      (d) => d.category === "certificate" || /cert|ielts|toefl/i.test(d.name)
+    );
+  } else if (/experience\s*letter|recommendation|reference/i.test(labelKey)) {
+    matched = binaryDocs.find(
+      (d) =>
+        d.category === "experience_letter" ||
+        /experience|recommendation|reference/i.test(d.name)
+    );
+  } else if (
+    /photo|image|headshot|avatar|portrait|picture/i.test(labelKey) ||
+    (/(?:image\/|[.]png|[.]jpe?g)/i.test(fullKey) &&
+      !/resume|curriculum|cv|cover|authorization|visa|license|tax|document/i.test(labelKey))
+  ) {
     matched = binaryDocs.find(
       (d) =>
         d.category === "photo" ||
         d.mimeType.startsWith("image/") ||
         /photo|image|headshot|portrait|avatar|pic/i.test(d.name)
     );
-  } else if (/passport|cnic|identity|\bid\b/i.test(key)) {
-    matched = binaryDocs.find(
-      (d) => d.category === "identity" || /passport|cnic|identity|\bid\b/i.test(d.name)
-    );
-  } else if (/transcript|degree|diploma|marksheet/i.test(key)) {
-    matched = binaryDocs.find(
-      (d) => d.category === "transcript" || /transcript|degree|diploma/i.test(d.name)
-    );
-  } else if (/certificate|ielts|toefl|award/i.test(key)) {
-    matched = binaryDocs.find(
-      (d) => d.category === "certificate" || /cert|ielts|toefl/i.test(d.name)
-    );
-  } else if (/resume|curriculum|(?:^|[^a-z])cv(?:[^a-z]|$)|[.]pdf(?:[^a-z]|$)|[.]docx?(?:[^a-z]|$)/i.test(key) && !/cover/i.test(key)) {
+  } else if (
+    /resume|curriculum|(?:^|[^a-z])cv(?:[^a-z]|$)/i.test(labelKey) &&
+    !/cover/i.test(labelKey)
+  ) {
     matched =
       binaryDocs.find((d) => d.category === "resume" || /cv|resume/i.test(d.name)) ||
       binaryDocs.find(
