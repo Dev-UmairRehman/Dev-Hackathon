@@ -548,10 +548,62 @@
     return true;
   }
 
+  function submitForm() {
+    const captchaEl = querySelectorAllDeep(
+      'iframe[src*="recaptcha"], iframe[src*="turnstile"], iframe[src*="hcaptcha"], iframe[src*="arkose"], iframe[src*="funcaptcha"], [data-sitekey], [data-autoapply-captcha="true"]'
+    )[0];
+    const bodySample = (document.body?.innerText || "").slice(0, 3000);
+    if (
+      captchaEl ||
+      /verify you are human|complete the captcha|checking your browser before accessing/i.test(bodySample)
+    ) {
+      return { submitted: false, reason: "captcha_present" };
+    }
+
+    const candidates = querySelectorAllDeep(
+      'button[type="submit"], input[type="submit"], button:not([type]), a[role="button"]'
+    ).filter(isVisible);
+
+    const submitControl =
+      candidates.find((b) => {
+        const txt = (cleanNodeText(b) || b.value || "").trim().toLowerCase();
+        return (
+          txt === "submit" ||
+          txt.includes("submit application") ||
+          txt.includes("send application") ||
+          txt.includes("complete application") ||
+          txt.includes("apply now") ||
+          (txt.startsWith("submit") && txt.length < 35)
+        );
+      }) || candidates.find((b) => (b.type || "").toLowerCase() === "submit");
+
+    if (submitControl) {
+      submitControl.scrollIntoView({ behavior: "smooth", block: "center" });
+      submitControl.click();
+      return {
+        submitted: true,
+        controlText: cleanNodeText(submitControl) || submitControl.value || "Submit",
+      };
+    }
+
+    const form = querySelectorAllDeep("form").find((f) => isVisible(f));
+    if (form) {
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+      return { submitted: true, controlText: "form.submit()" };
+    }
+
+    return { submitted: false, reason: "no_submit_button" };
+  }
+
   window.__autoapplyCopilot = {
     extractFormSchema,
     applyMappings,
     focusField,
+    submitForm,
   };
 
   if (!window.__autoapplyListenerBound) {
@@ -565,6 +617,10 @@
         Promise.resolve(applyMappings(message.mappings || [])).then((result) =>
           sendResponse({ ok: true, result })
         );
+        return true;
+      }
+      if (message?.type === "AUTOAPPLY_SUBMIT") {
+        sendResponse({ ok: true, result: submitForm() });
         return true;
       }
       return false;

@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
           source: "upload",
           category: body.category || "resume",
           extractedText: body.text,
+          rawBase64: Buffer.from(body.text, "utf8").toString("base64"),
           status: "indexed",
           createdAt: new Date().toISOString(),
         };

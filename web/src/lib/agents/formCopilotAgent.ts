@@ -51,7 +51,7 @@ function resolveFileFieldMapping(
   const binaryDocs = documents.filter((d) => d.hasBinary);
 
   let matched: VaultDocumentHint | undefined;
-  if (/photo|image|headshot|avatar|portrait|picture/i.test(key)) {
+  if (/photo|image|headshot|avatar|portrait|picture|\.png|\.jpe?g|image\//i.test(key)) {
     matched = binaryDocs.find(
       (d) =>
         d.category === "photo" ||
@@ -70,10 +70,15 @@ function resolveFileFieldMapping(
     matched = binaryDocs.find(
       (d) => d.category === "certificate" || /cert|ielts|toefl/i.test(d.name)
     );
-  } else if (/resume|\bcv\b|curriculum/i.test(key)) {
+  } else if (/resume|curriculum|[^a-z]cv(?:[^a-z]|$)|^cv[^a-z]|[. ]pdf|[. ]docx?/i.test(key) && !/cover/i.test(key)) {
     matched =
       binaryDocs.find((d) => d.category === "resume" || /cv|resume/i.test(d.name)) ||
-      binaryDocs.find((d) => d.mimeType === "application/pdf");
+      binaryDocs.find(
+        (d) =>
+          d.mimeType === "application/pdf" ||
+          d.mimeType.includes("wordprocessingml") ||
+          /[.]docx?$/i.test(d.name)
+      );
   }
 
   if (matched) {

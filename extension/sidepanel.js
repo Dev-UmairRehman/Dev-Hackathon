@@ -5,10 +5,13 @@ let lastResponse = null;
 const backendInput = document.getElementById("backendUrl");
 const workspaceInput = document.getElementById("workspaceKey");
 const saveBackendBtn = document.getElementById("saveBackendBtn");
+const syncBtn = document.getElementById("syncBtn");
+const workspaceHint = document.getElementById("workspaceHint");
 const inspectBtn = document.getElementById("inspectBtn");
 const analyzePageBtn = document.getElementById("analyzePageBtn");
 const fillBtn = document.getElementById("fillBtn");
 const logBtn = document.getElementById("logBtn");
+const openAppsBtn = document.getElementById("openAppsBtn");
 const statusBox = document.getElementById("statusBox");
 const agentBanner = document.getElementById("agentBanner");
 const agentBadge = document.getElementById("agentBadge");
@@ -18,10 +21,69 @@ const agentCloseBtn = document.getElementById("agentCloseBtn");
 let agentHideTimer = null;
 const capabilityBox = document.getElementById("capabilityBox");
 const captchaBox = document.getElementById("captchaBox");
+const missingBox = document.getElementById("missingBox");
 const summaryCard = document.getElementById("summaryCard");
 const fieldsContainer = document.getElementById("fieldsContainer");
 const footerBar = document.getElementById("footerBar");
 const connBadge = document.getElementById("connBadge");
+
+function updateWorkspaceUi(ws) {
+  if (ws && ws !== "default") {
+    connBadge.textContent = "Auto-Paired";
+    if (workspaceHint) {
+      workspaceHint.textContent = `Connected to Profile workspace: ${ws}`;
+    }
+  } else if (workspaceHint) {
+    workspaceHint.textContent = "Not paired yet — open AutoApply Profile tab or click Sync";
+  }
+}
+
+async function syncWorkspaceSession(quiet = false) {
+  try {
+    let baseUrl = backendInput.value.trim().replace(/\/$/, "");
+    if (chrome.tabs?.query) {
+      const openAppTabs = await chrome.tabs
+        .query({
+          url: ["https://autoapply-ai-agent.vercel.app/*", "http://localhost:3000/*"],
+        })
+        .catch(() => []);
+      if (openAppTabs && openAppTabs[0]?.url) {
+        const origin = new URL(openAppTabs[0].url).origin;
+        if (!quiet || !baseUrl) {
+          baseUrl = origin;
+          backendInput.value = baseUrl;
+        }
+      }
+    }
+
+    const res = await fetch(`${baseUrl}/api/extension/info`, {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const info = await res.json();
+    const fetchedWs = String(info.workspaceId || "").trim();
+    const currentWs = workspaceInput ? workspaceInput.value.trim() : "";
+
+    if (fetchedWs && fetchedWs !== "default") {
+      if (workspaceInput) workspaceInput.value = fetchedWs;
+      chrome.storage.local.set({
+        autoapplyBackendUrl: baseUrl,
+        autoapplyWorkspaceKey: fetchedWs,
+      });
+      updateWorkspaceUi(fetchedWs);
+      if (!quiet) showStatus(`Synced AutoApply AI workspace (${fetchedWs}).`);
+    } else if (currentWs) {
+      updateWorkspaceUi(currentWs);
+      if (!quiet) showStatus(`Using saved workspace key (${currentWs}).`);
+    } else if (!quiet) {
+      showStatus("Open your AutoApply AI Profile tab once so Chrome pairs your session key, then click Sync.");
+    }
+  } catch (err) {
+    if (!quiet) {
+      showStatus(`Sync error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
 
 chrome.storage.local.get(["autoapplyBackendUrl", "autoapplyWorkspaceKey"], (res) => {
   if (res.autoapplyBackendUrl) {
@@ -30,9 +92,8 @@ chrome.storage.local.get(["autoapplyBackendUrl", "autoapplyWorkspaceKey"], (res)
   if (res.autoapplyWorkspaceKey && workspaceInput) {
     workspaceInput.value = res.autoapplyWorkspaceKey;
   }
-  if (res.autoapplyBackendUrl && res.autoapplyWorkspaceKey) {
-    connBadge.textContent = "Auto-Paired";
-  }
+  updateWorkspaceUi(res.autoapplyWorkspaceKey || "");
+  syncWorkspaceSession(true);
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -43,7 +104,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes.autoapplyWorkspaceKey?.newValue && workspaceInput) {
     workspaceInput.value = changes.autoapplyWorkspaceKey.newValue;
   }
-  connBadge.textContent = "Auto-Paired";
+  updateWorkspaceUi(workspaceInput ? workspaceInput.value.trim() : "");
 });
 
 saveBackendBtn.addEventListener("click", () => {
@@ -51,9 +112,49 @@ saveBackendBtn.addEventListener("click", () => {
   const ws = workspaceInput ? workspaceInput.value.trim() : "";
   backendInput.value = url;
   chrome.storage.local.set({ autoapplyBackendUrl: url, autoapplyWorkspaceKey: ws }, () => {
+    updateWorkspaceUi(ws);
     showStatus(`Settings saved (${url}${ws ? " · synced workspace" : ""}).`);
   });
 });
+
+if (syncBtn) {
+  syncBtn.addEventListener("click", () => syncWorkspaceSession(false));
+}
+
+if (openAppsBtn) {
+  openAppsBtn.addEventListener("click", () => {
+    const baseUrl = backendInput.value.trim().replace(/\/$/, "");
+    const target = lastResponse?.applicationId
+      ? `${baseUrl}/applications?selected=${encodeURIComponent(lastResponse.applicationId)}`
+      : `${baseUrl}/applications`;
+    chrome.tabs.create({ url: target });
+  });
+}
+
+function renderMissingBox(missingItems, baseUrl) {
+  if (!missingBox) return;
+  const cleaned = Array.from(
+    new Set((missingItems || []).map((s) => String(s || "").trim()).filter(Boolean))
+  );
+  if (cleaned.length === 0) {
+    missingBox.classList.add("hidden");
+    missingBox.innerHTML = "";
+    return;
+  }
+  missingBox.innerHTML = "";
+  const msgDiv = document.createElement("div");
+  msgDiv.textContent = `Missing in Profile: ${cleaned.join(", ")} — upload this file in your Profile tab so AutoApply AI can attach it.`;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "link-btn";
+  btn.textContent = "Open Profile to Upload →";
+  btn.addEventListener("click", () => {
+    chrome.tabs.create({ url: `${baseUrl}/profile` });
+  });
+  missingBox.appendChild(msgDiv);
+  missingBox.appendChild(btn);
+  missingBox.classList.remove("hidden");
+}
 
 function apiHeaders() {
   const headers = { "Content-Type": "application/json" };
@@ -115,8 +216,22 @@ function completeAgentBanner(name, detail, isError = false, autoHideMs = 4500) {
 }
 
 async function getActiveTab() {
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tabs[0];
+  const tabs = await chrome.tabs.query({ currentWindow: true });
+  const active = tabs.find((t) => t.active);
+  if (
+    active &&
+    active.url &&
+    !/^(chrome|edge|about|devtools|chrome-extension):/i.test(active.url)
+  ) {
+    return active;
+  }
+  const webTab = tabs
+    .filter((t) => t.url && /^https?:\/\//i.test(t.url))
+    .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+  if (webTab) return webTab;
+  throw new Error(
+    "Open a regular job or application webpage tab (http/https) first, then click Inspect again."
+  );
 }
 
 function parseFrameFieldId(compositeId) {
@@ -200,7 +315,10 @@ inspectBtn.addEventListener("click", async () => {
   showStatus("Dynamic Form Copilot Agent inspecting live page & embedded frames...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
+  capabilityBox.classList.remove("restricted");
   captchaBox.classList.add("hidden");
+  if (missingBox) missingBox.classList.add("hidden");
+  if (openAppsBtn) openAppsBtn.classList.add("hidden");
 
   try {
     const tab = await getActiveTab();
@@ -240,11 +358,18 @@ inspectBtn.addEventListener("click", async () => {
 
     const data = await apiRes.json();
     if (!apiRes.ok) throw new Error(data.error || "Mapping failed");
-    lastResponse = data;
+    lastResponse = { ...data, url: lastInspection.url };
 
     connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Fallback Mode";
 
-    capabilityBox.textContent = `${data.capability.mode.toUpperCase()}: ${data.capability.reason}`;
+    const isRestrictedSite =
+      data.capability.mode === "copilot_only" || data.capability.automationAllowed === false;
+    if (isRestrictedSite) {
+      capabilityBox.classList.add("restricted");
+      capabilityBox.textContent = `SAFE COPILOT MODE (${data.capability.domain}): ${data.capability.reason}`;
+    } else {
+      capabilityBox.textContent = `${data.capability.mode.toUpperCase()} (${data.capability.domain}): ${data.capability.reason}`;
+    }
     capabilityBox.classList.remove("hidden");
 
     const warnings = [];
@@ -274,6 +399,10 @@ inspectBtn.addEventListener("click", async () => {
     const mappings = data.mappings || [];
     const matchedCount = mappings.filter((m) => m.source !== "needs_user_input" && m.value).length;
     const attentionCount = mappings.length - matchedCount;
+    const missingUploadLabels = mappings
+      .filter((m) => m.action === "manual_upload")
+      .map((m) => m.label);
+    renderMissingBox(missingUploadLabels, baseUrl);
 
     document.getElementById("statDetected").textContent = `${mappings.length} fields detected`;
     document.getElementById("statMatched").textContent = `${matchedCount} mapped`;
@@ -283,11 +412,15 @@ inspectBtn.addEventListener("click", async () => {
     renderMappings(mappings);
 
     footerBar.classList.remove("hidden");
-    fillBtn.disabled = data.capability.mode === "copilot_only";
-    if (data.capability.mode === "copilot_only") {
+    fillBtn.disabled = isRestrictedSite;
+    if (isRestrictedSite) {
       fillBtn.textContent = "Restricted Platform Safe Mode (Use Copy / Focus Buttons)";
+      logBtn.textContent = "I Submitted Manually — Log to Dashboard";
     } else {
       fillBtn.textContent = "Fill Permitted Fields on Page";
+      logBtn.textContent = lastInspection.captchaDetected
+        ? "Verify CAPTCHA & Log Submission"
+        : "Approve, Submit Form & Log Submission";
     }
 
     completeAgentBanner(
@@ -317,6 +450,9 @@ async function runJobPageAnalysis(existingInspection) {
   showStatus("Eligibility & Application Prep Agents reading active tab & preparing tailored package...");
   fieldsContainer.innerHTML = "";
   capabilityBox.classList.add("hidden");
+  capabilityBox.classList.remove("restricted");
+  if (missingBox) missingBox.classList.add("hidden");
+  if (openAppsBtn) openAppsBtn.classList.add("hidden");
 
   try {
     let inspection = existingInspection;
@@ -343,9 +479,21 @@ async function runJobPageAnalysis(existingInspection) {
 
     const opp = data.opportunity;
     const app = data.application;
+    const isRestricted = opp.capabilityMode === "copilot_only";
     connBadge.textContent = data.mode === "gemini" ? "Gemini Live" : "Fallback Mode";
-    capabilityBox.textContent = `${opp.capabilityMode.toUpperCase()}: ${opp.capabilityNote}`;
+    if (isRestricted) {
+      capabilityBox.classList.add("restricted");
+      capabilityBox.textContent = `SAFE COPILOT MODE (${opp.domain}): ${opp.capabilityNote}`;
+    } else {
+      capabilityBox.textContent = `${opp.capabilityMode.toUpperCase()}: ${opp.capabilityNote}`;
+    }
     capabilityBox.classList.remove("hidden");
+
+    const combinedMissing = [
+      ...(opp.missingRequiredUploads || []),
+      ...(app.missingRequiredUploads || []),
+    ];
+    renderMissingBox(combinedMissing, baseUrl);
 
     document.getElementById("oppTitle").textContent = opp.title;
     document.getElementById("oppOrg").textContent = opp.organization;
@@ -393,12 +541,21 @@ async function runJobPageAnalysis(existingInspection) {
       opportunityTitle: opp.title,
       organizationName: opp.organization,
       matchScore: opp.matchScore,
+      applicationId: app.id,
+      url: lastInspection.url,
+      capability: {
+        mode: opp.capabilityMode,
+        automationAllowed: !isRestricted,
+        domain: opp.domain,
+      },
       mappings: copyMappings,
     };
     renderMappings(copyMappings);
     footerBar.classList.remove("hidden");
     fillBtn.disabled = true;
     fillBtn.textContent = "Copy Answers Above & Apply on Page";
+    logBtn.textContent = "I Submitted Manually — Log to Dashboard";
+    if (openAppsBtn) openAppsBtn.classList.remove("hidden");
 
     completeAgentBanner(
       "Eligibility & Application Prep Agents",
@@ -608,11 +765,80 @@ fillBtn.addEventListener("click", async () => {
 logBtn.addEventListener("click", async () => {
   if (!lastResponse || !lastInspection) return;
   logBtn.disabled = true;
+
+  const isRestrictedSite =
+    lastResponse.capability?.mode === "copilot_only" ||
+    lastResponse.capability?.automationAllowed === false;
+  const canSubmitPageForm =
+    !isRestrictedSite &&
+    Boolean(currentTabId) &&
+    Array.isArray(lastInspection.fields) &&
+    lastInspection.fields.length > 0 &&
+    !lastInspection.captchaDetected;
+
   startAgentBanner(
     "Application Submission Agent",
-    `Logging approved application submission for "${lastResponse.opportunityTitle}"...`
+    canSubmitPageForm
+      ? `Submitting approved application form & logging "${lastResponse.opportunityTitle}"...`
+      : `Logging approved application submission for "${lastResponse.opportunityTitle}"...`
   );
+
   try {
+    let submitSummary = "Manual submission confirmed by user";
+    if (canSubmitPageForm) {
+      const frameIds = Array.from(
+        new Set(
+          (lastResponse.mappings || [])
+            .map((m) => parseFrameFieldId(m.id).frameId)
+            .filter((n) => Number.isFinite(n))
+        )
+      );
+      if (frameIds.length === 0) frameIds.push(0);
+
+      let submittedResult = null;
+      let captchaBlocked = false;
+      for (const frameId of frameIds) {
+        const execRes = await chrome.scripting
+          .executeScript({
+            target: { tabId: currentTabId, frameIds: [frameId] },
+            func: () =>
+              window.__autoapplyCopilot && window.__autoapplyCopilot.submitForm
+                ? window.__autoapplyCopilot.submitForm()
+                : { submitted: false, reason: "copilot_not_injected" },
+          })
+          .catch(() => null);
+        const resObj = execRes?.[0]?.result;
+        if (resObj?.reason === "captcha_present") {
+          captchaBlocked = true;
+          break;
+        }
+        if (resObj?.submitted) {
+          submittedResult = resObj;
+          break;
+        }
+      }
+
+      if (captchaBlocked) {
+        captchaBox.textContent =
+          "Human verification / CAPTCHA is present on this form. Complete it on the page, then click submit manually and log to Dashboard.";
+        captchaBox.classList.remove("hidden");
+        completeAgentBanner(
+          "Application Submission Agent",
+          "Paused for human CAPTCHA verification before submitting.",
+          false,
+          4500
+        );
+        showStatus("Paused for CAPTCHA — complete verification manually, then click submit on page.");
+        return;
+      }
+
+      if (submittedResult?.submitted) {
+        submitSummary = `Submitted application form (${submittedResult.controlText}) after human approval`;
+      } else {
+        submitSummary = "Logged approved application (submit button not auto-triggered or already submitted)";
+      }
+    }
+
     const baseUrl = backendInput.value.trim().replace(/\/$/, "");
     const answers = (lastResponse.mappings || [])
       .filter((m) => m.value && m.id !== "tailored_cv")
@@ -631,24 +857,28 @@ logBtn.addEventListener("click", async () => {
       body: JSON.stringify({
         title: lastResponse.opportunityTitle,
         organization: lastResponse.organizationName,
-        url: lastInspection.url,
+        url: lastResponse.url || lastInspection.url,
         status: "submitted",
         matchScore: lastResponse.matchScore,
         fieldsTotal: (lastResponse.mappings || []).length,
         fieldsCompleted: answers.length,
         unverifiedCount: Math.max(0, (lastResponse.mappings || []).length - answers.length),
         answers,
-        notes: "Submitted via AutoApply AI Chrome Extension Copilot after human review.",
+        notes: `${submitSummary} via AutoApply AI Chrome Extension Copilot.`,
       }),
     });
     if (!res.ok) throw new Error("Failed to log submission");
     completeAgentBanner(
       "Application Submission Agent",
-      `Completed work: logged submission for "${lastResponse.opportunityTitle}".`,
+      `Completed work: ${canSubmitPageForm ? "submitted form & logged" : "logged"} "${lastResponse.opportunityTitle}".`,
       false,
       4500
     );
-    showStatus("Approved submission logged to AutoApply AI Applications!");
+    showStatus(
+      canSubmitPageForm
+        ? `Application submitted & logged to AutoApply AI Dashboard (${submitSummary})!`
+        : "Approved submission logged to AutoApply AI Applications!"
+    );
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     completeAgentBanner("Application Submission Agent", errMsg, true, 5000);
